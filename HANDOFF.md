@@ -1638,3 +1638,16 @@ image or video generation（只有促销期才行）… this generation is paid 
 - **验收**：①`npm run build` ✓（30 modules, 723.77 KB gzip 200.49 KB）；②2D `node --test` 36/36 绿；③`check_inline_js.py` OK。
 - **仍需后续**：①意图接入扩展到全 NPC（当前仅喀耳刻走 AI，其他走脚本对话）；②战斗系统 UI（createCombat 已建但未接交互点）；③海遇触发接线（rollSeaEncounter 已建但未在航渡时调用）；④昼夜视觉切换（tickClock 已跑但场景 shader 未接 dayPhase）；⑤风袋玩法（useWind 已建但未接交互）；⑥商店 UI（shopBuy/shopSell 已建但未接 NPC 对话选项）；⑦P2 资产（等 Tripo glb）。
 
+---
+
+## §53 · 海上航行 + 章节卡 + 任务卡（2026-12-06，用户「怎么可能啊 海上航行呢？？」）
+
+- **背景**：用户指出 3D 版缺海上航行/故事线/任务卡——有系统模块但无可玩体验。补三块真正玩法。
+- **产出**：
+  1. **`src/navigation.js`（新，~170 行）**：3D 海洋（PlaneGeometry 顶点波纹动画）+ 12 岛标记（CylinderGeometry+Sprite 标签）+ 船（船身/桅杆/帆，帆随风摆）+ WASD 驾船（W 前进/S 后退/A/D 转向）+ 风影响（风向 dot 船向 → 速度修正）+ 空格靠岸（靠近岛屿 <12 单位触发）+ 海遇计时（25 秒间隔随机触发）+ 相机第三人称跟随船。
+  2. **`src/main.js`**：import navigation + showChapterCard + showQuestCard；CHAPTERS 数据（9 章 kicker/title/sub/quote——第零章特洛伊到终章伊萨卡）；enterScene 加章节卡显示；travel 从 teleport（过场卡→2400ms→enterScene）改为直接 enterScene（章节卡替代过场卡）；returnToSea（Tab 键/出海按钮→teardownScene→navigation.setSailing）；主循环分航行/岛上两态（航行时 navigation.update，岛上时 kit/npc/interactions update）；__AEAEA__ 加 sceneName getter（null=航行中）。
+  3. **`src/ui.js`**：showChapterCard 导出（kicker/title/sub/quote DOM 填充+8 秒自动关闭+点击关闭）；showQuestCard 导出（对话内任务卡 DOM——名称/描述/进度/奖励）；出海按钮 ghSea 接线（点击 dispatch Tab keydown）；updateGameHud 加 sceneName=null 时显示"海上航行·地中海"+ ghSea 显隐。
+  4. **`index.html`**：章节卡 DOM（cc-kicker/cc-title/cc-sub/cc-quote/cc-skip）+ CSS（ccFade 动画）；出海按钮 ghSea（display:none，在岛上时显示）；加载页操作提示更新（WASD 驾船/空格靠岸/Tab 出海/E 交互/B 背包/Q 任务/N 海图）。
+- **验收**：①`npm run build` ✓（31 modules, 732.55 KB gzip 204.15 KB）；②2D `node --test` 36/36 绿；③`check_inline_js.py` OK。
+- **游戏流程**：加载页 → 开始 → 埃阿亚岛（章节卡"第一章"）→ E 交互 NPC → Tab 出海 → WASD 驾船在 3D 海洋上 → 靠近岛屿空格靠岸 → 章节卡 → 进入该岛场景 → E 交互 → ... → 终章伊萨卡 → 结局卡。
+
