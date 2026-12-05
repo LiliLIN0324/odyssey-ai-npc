@@ -235,14 +235,7 @@ canvas{border-radius:var(--od-radius-lg); box-shadow:var(--od-shadow), 0 0 0 1px
 #lyricSheet h3{color:#7a5a2a; font-family:var(--od-serif);}
 #lyricSheet button{border-color:rgba(122,90,42,.4); color:#5a431f; background:rgba(255,255,255,.4);}
 #mapBoard{box-shadow:0 18px 60px rgba(0,0,0,.6), 0 0 0 1px rgba(216,165,74,.24);}
-/* 图廓：压住原图右下角的生成水印，换成手绘海图该有的题记 */
-.mapCartouche{
-  position:absolute; right:8px; bottom:8px; z-index:2; pointer-events:none;
-  min-width:178px; padding:8px 16px 7px; text-align:center;
-  font-family:var(--od-serif); font-size:10px; letter-spacing:.3em;
-  color:#5b4326; background:linear-gradient(160deg, rgba(238,224,196,.98), rgba(220,202,166,.98));
-  border:1px solid rgba(122,90,42,.45); box-shadow:0 2px 8px rgba(60,40,20,.25);
-}
+/* 批次 J 遗留③：移除 .mapCartouche——原为压右下角 AI 水印而加，§40 已清水印，此装饰块多余且压 UI */
 #mapOverlay{background:rgba(4,10,16,.78);}
 #mapHead .t{font-family:var(--od-serif); letter-spacing:.28em; color:var(--od-gold-bright);}
 #onboardingCard{

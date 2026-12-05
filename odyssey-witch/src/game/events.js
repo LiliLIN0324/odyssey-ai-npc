@@ -219,8 +219,9 @@ function prologueSpot(s){
     if (state.troyStage===0){
       state.troyStage=1; gainXp(20); sfx("bless");
       addMemory("奥德修斯向厄佩俄斯献上木马计——十年围城，赢在一只空心木马里", 4, "any");
-      toast("厄佩俄斯放下刨子听完你的话，半晌：「……空心木马，藏进勇士，佯装撤军。诸神在上，这是能写进歌里的毒计。」（木马计已定 · 历练 +20 · 去伐木：木料 ×5）");
-      renderHUD(); save(); return;
+      renderHUD(); save();
+      openDlg("epeius");   /* 批次 J 遗留②：特洛伊对话走原生对话框而非顶栏 toast */
+      return;
     }
     if (state.troyStage===1) return toast(`木料 ${state.troyWood||0}/5——平原上的松树都认得斧子。备齐了去木马那开工。`);
     if (state.troyStage===2) return toast("马已立起，肚膛空着。夜一黑，就从它进去。");

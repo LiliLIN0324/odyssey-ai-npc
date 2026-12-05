@@ -1603,3 +1603,24 @@ image or video generation（只有促销期才行）… this generation is paid 
 - **导出**：面板「生成导出码」→ QR（vendor/qrcode.js，qrcode-generator）→ 截图发 agent；「复制 JSON」备用。导出载荷含全部当前生效值。
 - **验证**：node --check 五文件全绿；实机（8877 隔离源）面板 19 行渲染、拖 sailSpeed 101→tune 102、localStorage 落盘、QR 截图 jsQR 程序化解码与拖动值一致、Esc 关闭；0 console error。
 - **固化流程**：用户导出值发回后，agent 把对应默认值改掉并删覆盖，调参台可随代码删掉。
+
+---
+
+## §51 · 批次 J 遗留 P2 收尾 + 3D UI 补齐（2026-12-06，本会话）
+
+- **接手背景**：用户「继续 odyssey-ai-npc 游戏开发（目标：把游戏做完）」。读两份账本 + git status 确认工作区有并行会话 3D 扩内容批次（aeolia/ogygia/sheria/sirens/subchapter/troy 六 kit 文件未提交，main.js/scenes.js/dialogue.js/interact.js/audio.js/suns.js 被并行修改）——按 §二.4 避让，不碰并行文件。3D 线 P2 资产未就绪（refs 有 9 张参考图但无 Tripo glb），P3/P7 被阻塞。转做 2D 批次 J 遗留 P2 收尾 + 3D UI 补齐。
+
+- **2D 批次 J 遗留 P2 收尾（3 项）**：
+  1. **3D 海面白噪点**：`drawGrain()` 在 `scene==="world"` 时跳过——220 颗白/黑噪点撒在羊皮纸海图平坦海面 = 雪花屏；颗粒只服务岛内场景破"色块拼图感"。改 `src/render/scenes.js` drawGrain 首行加 `if (scene === "world") return;`。
+  2. **序章特洛伊对话只走 toast**：`case "epeius"` stage=0 分支由 toast 改为 `openDlg("epeius")` 走原生对话框——厄佩俄斯有 persona/intro/立绘/采样语，对话框体验远优于顶栏 toast。改 `src/game/events.js`。
+  3. **2D 海图右下角标题压 UI**：`.mapCartouche`（ΑΙΓΑΙΟΝ · ΠΕΛΑΓΟΣ 装饰块）为压旧 AI 水印而加，§40 已清水印——装饰块多余且压 UI。移除 `index.html` DOM + `src/ui/theme.css` CSS。
+
+- **3D UI 补齐（对齐 2D 版信息架构）**：
+  - **3D app `index.html`**：新增游戏 HUD 顶栏（🪙钱袋/❤血量/场景名/⚙设置按钮）+ 设置下拉面板（静音/画质/重新开始）+ 触屏控制（虚拟摇杆 joyBase/joyKnob + 海图/背包/E 三按钮）+ Toast 通知 + 交互提示条。CSS 全套内联（浅色毛玻璃风格对齐 2D 版）。
+  - **3D app `src/ui.js`**：从 19 行扩到 ~170 行——initUI 新增：①游戏 HUD 定时刷新（从 `window.__AEAEA__` 读 state/sceneName）；②设置面板开合（点击 ⚙ 切换、外部点击关闭）；③触屏检测（`ontouchstart`/`maxTouchPoints`）+ 虚拟摇杆（pointer 事件→方向键注入，与 character.js WASD 同源，22% 死区，抬手清键）；④触屏按钮（E→keydown / 海图→M 键 / 背包→toast）；⑤Toast 取代调试文字（`showHUD` 路由：fps/tris 格式走调试 HUD，其他走 toast）；⑥交互提示 showHint。
+  - **向后兼容**：main.js 的 `const { showHUD } = initUI()` 不需改动——showHUD 仍导出，只是内部路由了。
+
+- **验收**：①`tools/check_inline_js.py` OK（blocks=1 chars=43092）；②2D `node --test` 核心四套 36/36 全绿（phase4-release 的 3 条 TapTap 物料断言为既有失败，非本轮回归）；③3D `npm run build` ✓（29 modules，dist 718.75 KB gzip 198.41 KB）；④`ui.js` `node --check` 绿。
+
+- **未做 / 待并行会话**：①3D 线 P2 资产（等用户 Tripo glb）；②3D 线 P3/P7（被 P2 阻塞）；③3D 并行会话的六 kit 文件（aeolia/ogygia/sheria/sirens/subchapter/troy）待其会话提交；④3D 世界图/海图/任务面板/背包面板（触屏已有按钮但功能待接，需 main.js 配合——等并行会话收工后再做）；⑤2D v0.2.0 打 tag（判据 GREEN，仍留专门会话）。
+

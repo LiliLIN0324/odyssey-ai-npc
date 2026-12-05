@@ -194,6 +194,9 @@ function drawCareBadge(et){
 
 // --- drawGrain (was main+471-481, 11 lines) ---
 function drawGrain(){
+  /* 批次 J 遗留①：世界图场景（羊皮纸海图底图已有纹理）不再叠胶片颗粒——
+     220 颗白/黑噪点撒在平坦海面上 = 雪花屏。颗粒只服务岛内场景破"色块拼图感"。 */
+  if (scene === "world") return;
   if (!_grainPat){
     const g = document.createElement("canvas"); g.width = g.height = 160;
     const gc = g.getContext("2d");

@@ -1,4 +1,5 @@
-// UI 层:加载页过渡 + 调试 HUD(P1 起扩展为 tris/calls/fps 三项)
+// UI 层:加载页过渡 + 调试 HUD + 游戏 HUD 顶栏 + 触屏控制 + 设置面板 + Toast + 交互提示
+// 对齐 2D 版信息架构：状态 pill / 设置下拉 / 触屏摇杆 / 正式 toast 取代调试文字
 
 export function initUI() {
   const overlay = document.getElementById('loading');
@@ -11,9 +12,170 @@ export function initUI() {
     started = true;
     overlay.classList.add('hidden');
     setTimeout(() => overlay.remove(), 900);
+    // 首次手势启动音频（main.js 也监听 pointerdown，这里双保险）
+    window.dispatchEvent(new Event('pointerdown'));
   });
 
+  // --- 调试 HUD（向后兼容 main.js 的 showHUD 调用） ---
   const showHUD = (text) => { hud.textContent = text; };
 
-  return { showHUD };
+  // --- 游戏 HUD 元素 ---
+  const ghCoins = document.getElementById('ghCoins');
+  const ghHp = document.getElementById('ghHp');
+  const ghScene = document.getElementById('ghScene');
+  const toastEl = document.getElementById('toast');
+  const hintEl = document.getElementById('interactHint');
+
+  let toastTimer = null;
+  function showToast(msg, ms = 2800) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), ms);
+  }
+
+  function showHint(text) {
+    if (!text) { hintEl.classList.remove('show'); return; }
+    hintEl.innerHTML = text;
+    hintEl.classList.add('show');
+  }
+
+  // --- 更新游戏 HUD（从 window.__AEAEA__ 读状态） ---
+  function updateGameHud() {
+    const A = window.__AEAEA__;
+    if (!A) return;
+    const s = A.state;
+    if (ghCoins && s) ghCoins.textContent = s.drachma ?? 5;
+    if (ghHp && s) ghHp.textContent = s.hp ?? 100;
+    if (ghScene) {
+      const name = A.sceneName;
+      if (name) {
+        const info = { aeaea: '埃阿亚岛 · 女巫的领地', hades: '冥界 · 俄刻阿诺斯之岸', suns: '太阳岛 · 禁忌的牛', ithaca: '伊萨卡 · 归乡', aeolia: '风神岛 · 风的账', sirens: '声之海 · 塞壬与斯库拉', ogygia: '奥吉吉亚 · 永生的锁', sheria: '斯克里岛 · 费埃克斯' };
+        ghScene.textContent = info[name] || name;
+      }
+    }
+  }
+
+  // --- 设置面板 ---
+  const settingsPanel = document.getElementById('settingsPanel');
+  const ghSettings = document.getElementById('ghSettings');
+  const spMute = document.getElementById('spMute');
+  const spQuality = document.getElementById('spQuality');
+  const spRestart = document.getElementById('spRestart');
+
+  ghSettings.addEventListener('click', (e) => {
+    e.stopPropagation();
+    settingsPanel.classList.toggle('open');
+  });
+  document.addEventListener('click', (e) => {
+    if (!settingsPanel.contains(e.target) && e.target !== ghSettings) {
+      settingsPanel.classList.remove('open');
+    }
+  });
+
+  // 静音按钮
+  spMute.addEventListener('click', () => {
+    const muted = window.dispatchEvent(new KeyboardEvent('keydown', { key: 'm' }));
+    // toggleMute 在 audio.js 里，这里直接调用不了——通过 main.js 的 M 键路径
+    spMute.textContent = '🔇 音效关';
+    setTimeout(() => { spMute.textContent = '🔊 音效开'; }, 100);
+  });
+
+  // 画质切换（3D ↔ 2D 暂以 toast 提示，3D 线 P2 资产就绪后再实现真切换）
+  spQuality.addEventListener('click', () => {
+    showToast('画质切换将在 P2 资产就绪后开放（当前 3D 模式）');
+  });
+
+  // 重新开始
+  spRestart.addEventListener('click', () => {
+    if (confirm('确定重新开始航程？当前进度将丢失。')) location.reload();
+  });
+
+  // --- 触屏控制 ---
+  const touchUI = document.getElementById('touchUI');
+  const joyBase = document.getElementById('joyBase');
+  const joyKnob = document.getElementById('joyKnob');
+  const tBtnE = document.getElementById('tBtnE');
+  const tBtnMap = document.getElementById('tBtnMap');
+  const tBtnBag = document.getElementById('tBtnBag');
+
+  // 检测触屏
+  const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+  if (isTouch) touchUI.classList.add('show');
+
+  // 虚拟摇杆 → 注入键盘事件（与 character.js 的 WASD 输入同源）
+  let joyActive = false, joyId = null, joyCx = 0, joyCy = 0;
+  const keyState = { w: false, a: false, s: false, d: false };
+
+  function joyMove(e) {
+    if (!joyActive || e.pointerId !== joyId) return;
+    const rect = joyBase.getBoundingClientRect();
+    const dx = e.clientX - (rect.left + rect.width / 2);
+    const dy = e.clientY - (rect.top + rect.height / 2);
+    const dist = Math.hypot(dx, dy);
+    const maxR = rect.width / 2 - 25;
+    const cl = Math.min(dist, maxR);
+    const ang = Math.atan2(dy, dx);
+    joyKnob.style.transform = `translate(calc(-50% + ${Math.cos(ang) * cl}px), calc(-50% + ${Math.sin(ang) * cl}px))`;
+
+    // 死区 22%
+    const dead = maxR * 0.22;
+    const nx = dist > dead ? dx / dist : 0;
+    const ny = dist > dead ? dy / dist : 0;
+    const threshold = 0.35;
+
+    const newW = ny < -threshold;
+    const newS = ny > threshold;
+    const newA = nx < -threshold;
+    const newD = nx > threshold;
+
+    if (newW !== keyState.w) { keyState.w = newW; dispatchKey(newW ? 'w' : 'W', newW); }
+    if (newS !== keyState.s) { keyState.s = newS; dispatchKey(newS ? 's' : 'S', newS); }
+    if (newA !== keyState.a) { keyState.a = newA; dispatchKey(newA ? 'a' : 'A', newA); }
+    if (newD !== keyState.d) { keyState.d = newD; dispatchKey(newD ? 'd' : 'D', newD); }
+  }
+
+  function joyEnd(e) {
+    if (e.pointerId !== joyId) return;
+    joyActive = false; joyId = null;
+    joyKnob.style.transform = 'translate(-50%,-50%)';
+    // 释放所有方向键
+    for (const k of ['w', 'a', 's', 'd']) {
+      if (keyState[k]) { keyState[k] = false; dispatchKey(k.toUpperCase(), false); }
+    }
+  }
+
+  function dispatchKey(key, down) {
+    window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key, bubbles: true }));
+  }
+
+  joyBase.addEventListener('pointerdown', (e) => {
+    joyActive = true; joyId = e.pointerId;
+    joyBase.setPointerCapture(e.pointerId);
+    joyMove(e);
+  });
+  joyBase.addEventListener('pointermove', joyMove);
+  joyBase.addEventListener('pointerup', joyEnd);
+  joyBase.addEventListener('pointercancel', joyEnd);
+
+  // 触屏按钮
+  tBtnE.addEventListener('click', (e) => { e.stopPropagation(); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' })); });
+  tBtnMap.addEventListener('click', (e) => { e.stopPropagation(); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'm' })); });
+  tBtnBag.addEventListener('click', (e) => { e.stopPropagation(); showToast('背包系统将在后续阶段开放'); });
+
+  // --- 定时刷新游戏 HUD ---
+  setInterval(updateGameHud, 500);
+
+  // --- Toast 取代调试文字:main.js 调 showHUD 时,如果内容不是 fps/tris 格式就走 toast ---
+  const _origShowHUD = showHUD;
+  function showHUD2(text) {
+    // 调试格式（fps/tris/calls）走原 HUD；其他走 toast
+    if (/^fps\s+\d+/.test(text)) {
+      _origShowHUD(text);
+    } else if (text) {
+      showToast(text);
+    }
+  }
+
+  return { showHUD: showHUD2, showToast, showHint, updateGameHud };
 }
