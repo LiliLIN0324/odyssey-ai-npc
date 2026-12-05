@@ -1676,3 +1676,19 @@ image or video generation（只有促销期才行）… this generation is paid 
   4. **雾效**：Fog(0x9fc4e0, 80, 200)——远处海面渐隐到天蓝色，增加纵深感。
 - **验收**：①`npm run build` ✓（735.43 KB gzip 205.18 KB）；②2D `node --test` 36/36 绿；③`check_inline_js.py` OK。
 
+---
+
+## §56 · 素材库扩充（2026-12-06，用户「大大小小的素材库继续添加下载寻找」）
+
+- **产出**：从 Polyfork.dev 扩充下载至 **116 个 GLB 模型**（`public/assets/models/`），覆盖游戏全部场景需求：
+  - **角色 21**：hoplite（希腊重装步兵）/orc-warrior/guard/villager/farmer/merchant/priest/king/spear-soldier/horse-archer/child/old-woman/hero/princess/traveller/oracle/backpack/blacksmith/dwarf-knight/student/occultist
+  - **建筑 8**：temple/bell-tower/palace/hall-gods/forge/wine-inn/bread-oven/commander-tent/tent/gatehouse/tunnel
+  - **自然 14**：olive-tree/cypress/palm/cattail/bush/myrtle/wildflower/sunflower/wheat/vine/boulder/river-rock/driftwood/bridge/cave/sand-garden/bougainvillea
+  - **道具 18**：cauldron/torch/campfire/amphora-painted/statue/well/columns/ruins/throne/crown/bow/spear/shield/helmet/armor/axe/anvil/barrel/fish-crate
+  - **动物 8**：pig/cow/horse/dog/reef-fish/rabbitfish/bee/chariot
+  - **水景/地形 10**：fountain/koi-pond/water-wheel/waterfall/viaduct/tunnel/herm-pillar/gatehouse/geyser/market-stall/wheelbarrow/harbour-kiosk
+  - **食物 8**：golden-apple/cheese/bread/grapes/wine-jar/herb-bundle/herb-pot/basket
+  - **船 4**：trireme/fishing-boat/rowboat/rowboat-wood
+- **来源**：Polyfork.dev（CC0 商用免署名），`https://polyfork.dev/cdn/{id}.glb` 匿名下载
+- **验收**：116 个 GLB 全部下载成功（0 失败），git commit ✓ push main ✓
+
