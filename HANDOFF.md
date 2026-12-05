@@ -1665,3 +1665,14 @@ image or video generation（只有促销期才行）… this generation is paid 
 - **验收**：①`npm run build` ✓（32 modules, 733.17 KB gzip 204.41 KB）；②2D `node --test` 36/36 绿；③`check_inline_js.py` OK；④14 个 GLB 文件全部下载成功（0 失败）。
 - **后续**：场景 kit（aeolia/hades/suns/ithaca 等）可继续用 modelLoader 加载 fig-tree/altar/campfire/torch/statue/columns/amphora 等模型替换程序化几何体——当前仅 navigation.js 的船已接线，场景 kit 的道具模型待后续接线。
 
+---
+
+## §55 · 水体质感升级（2026-12-06，用户「水体什么的都稍微有点质感」）
+
+- **产出**（`navigation.js`）：
+  1. **海洋 ShaderMaterial**：替代 MeshStandardMaterial——vertex shader 三频叠加波浪（低频大浪+中频+高频细纹），fragment shader 菲涅尔反射（掠射角更亮）+ 深度渐变（波谷深水色→波峰浅水色→浪花白沫）+ 太阳高光（Blinn-Phong）+ 天空反射。128×128 分段（原来 64×64）。
+  2. **岛屿双层**：沙滩环（cliffLight 矮锥体 r×1.15→r×1.3）+ 草地顶（grassMain 圆柱 r×0.85→r×1.0），未解锁岛灰显。
+  3. **光照**：太阳光 1.2→1.4 + HemisphereLight（天空蓝 0x9fc4e0 → 地面沙色 0xc4a878，强度 0.6）模拟环境散射。
+  4. **雾效**：Fog(0x9fc4e0, 80, 200)——远处海面渐隐到天蓝色，增加纵深感。
+- **验收**：①`npm run build` ✓（735.43 KB gzip 205.18 KB）；②2D `node --test` 36/36 绿；③`check_inline_js.py` OK。
+
