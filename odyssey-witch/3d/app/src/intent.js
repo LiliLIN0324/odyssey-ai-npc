@@ -36,7 +36,7 @@ function fallbackParse(text) {
   if (/买|药膏|要药|来[一份瓶]|给我[一瓶]/.test(t)) {
     return { category: 'buy_item', args: count ? { 物品: '药膏', 数量: count } : { 物品: '药膏' }, confidence: 1.0, offline: true };
   }
-  if (/喀耳刻|女巫|说话|交谈|聊天|问路|听预言|讨活|活儿|冥界|冥河|特瑞西阿斯|亡魂|预言|河/.test(t)) {
+  if (/喀耳刻|女巫|说话|交谈|聊天|问路|听预言|讨活|活儿|冥界|冥河|特瑞西阿斯|亡魂|预言|河|圣牛|赫利俄斯|太阳岛|佩涅洛佩|伊萨卡|归乡/.test(t)) {
     return { category: 'talk_to', args: {}, confidence: 1.0, offline: true };
   }
   return { category: 'other', args: {}, confidence: 1.0, offline: true };

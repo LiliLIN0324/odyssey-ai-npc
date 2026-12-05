@@ -254,7 +254,7 @@ class Backends:
         if re.search(r"买|药膏|要药|来[一份瓶]|给我[一瓶]", text):
             args = [{"物品": "药膏"}] if not count else [{"物品": "药膏", "数量": count}]
             return [{"category": "buy_item", "args": args}], {}
-        if re.search(r"喀耳刻|女巫|说话|交谈|聊天|问路|听预言|讨活|活儿|冥界|冥河|特瑞西阿斯|亡魂|预言|河", text):
+        if re.search(r"喀耳刻|女巫|说话|交谈|聊天|问路|听预言|讨活|活儿|冥界|冥河|特瑞西阿斯|亡魂|预言|河|圣牛|赫利俄斯|太阳岛|佩涅洛佩|伊萨卡|归乡", text):
             return [{"category": "talk_to", "args": []}], {}
         return [{"category": "other", "args": []}], {}
 

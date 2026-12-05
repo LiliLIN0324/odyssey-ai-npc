@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import { buildWorld, islandHeight, ISLAND_RADIUS, setActiveTerrain } from './world.js';
 import { buildHadesKit, createSeer } from './hades.js';
+import { buildSunsKit } from './suns.js';
+import { buildIthacaKit } from './ithaca.js';
 import { createNpc } from './npc.js';
 
 /* 埃阿亚岛 kit（P1 世界 + P4/P5 角色交互的封装） */
@@ -24,9 +26,11 @@ export function buildAeaeaKit(scene) {
 export const SCENE_BUILDERS = {
   aeaea: buildAeaeaKit,
   hades: buildHadesKit,
+  suns: buildSunsKit,
+  ithaca: buildIthacaKit,
 };
 
-/* 每场景的 NPC 工厂（返回 {update, root, position}） */
+/* 每场景的 NPC 工厂（返回 {update, root, position}）；太阳岛/伊萨卡 NPC 在 kit 内部 */
 export const SCENE_NPC_BUILDERS = {
   aeaea: (scene) => createNpc(scene),
   hades: (scene) => createSeer(scene),
@@ -36,6 +40,8 @@ export const SCENE_NPC_BUILDERS = {
 export const SCENE_INFO = {
   aeaea: { title: '埃阿亚岛 · 女巫的领地', sub: '海风里有药草的苦味。' },
   hades: { title: '冥界 · 俄刻阿诺斯之岸', sub: '卡戎收下硬币，你踏过冥河。' },
+  suns: { title: '太阳岛 · 禁忌的牛', sub: '黄昏金色的草原，赫利俄斯的牛群在吃草。' },
+  ithaca: { title: '伊萨卡 · 归乡', sub: '黎明青灰，宴厅的火还亮着。' },
 };
 
 export { setActiveTerrain, THREE };

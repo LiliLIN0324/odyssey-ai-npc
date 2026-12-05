@@ -98,6 +98,8 @@ export function createInteractions(scene, state, hooks, pointsSpec) {
         pos: STELE_POS, mesh: stele },
       { id: 'dock', r: 3.0, label: 'E · 雇船渡冥河', type: 'travel', to: 'hades',
         pos: { x: 0, z: 54 }, mesh: null },
+      { id: 'eastdock', r: 3.0, label: 'E · 雇船去太阳岛', type: 'travel', to: 'suns',
+        pos: { x: 0, z: -54 }, mesh: null },
     ];
     HERB_SPOTS.forEach((spot, i) => points.push({
       id: 'herb' + i, r: 2.0, label: 'E · 采集玛草', type: 'gather',

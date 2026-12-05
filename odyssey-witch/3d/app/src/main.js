@@ -8,6 +8,8 @@ import { createDialogue } from './dialogue.js';
 import { createInteractions } from './interact.js';
 import { createIntentClient } from './intent.js';
 import { initUI } from './ui.js';
+import { createPostFX } from './postfx.js';
+import { initAudio, setSceneAudio, updateAudio, toggleMute, isMuted } from './audio.js';
 import { SCENE_BUILDERS, SCENE_NPC_BUILDERS, SCENE_INFO, setActiveTerrain } from './scenes.js';
 
 const { showHUD } = initUI();
@@ -29,6 +31,9 @@ const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerH
 // 初始机位放在受光面(太阳在 -x/+z 象限),逆光剪影留给叙事镜头
 camera.position.set(-46, 30, 52);
 
+// --- P7 后处理(vignette + 胶片颗粒) ---
+const postfx = createPostFX(renderer, scene, camera);
+
 // --- 世界(P1:岛/海/天/光/草/火)——由 scenes.js buildAeaeaKit 在 enterScene 时装配 ---
 
 // --- Tripo 资产接入(P3 预留：依赖 public/assets/props.json；glb 缺失时静默跳过) ---
@@ -47,6 +52,13 @@ const state = {
   salve: 0,
   offered: false,      // 第二章:已向冥河献祭
   prophecy: null,      // 第二章:预言 long/short
+  sunName: false,     // 第四章:太阳岛报真名
+  sunBlessed: false,  // 第四章:守誓得光
+  sunWrath: false,    // 第四章:宰牛记仇
+  sunDone: false,     // 第四章:章节完成(解锁伊萨卡)
+  recognized: false,  // 终章:佩涅洛佩认名
+  name: null,         // 终章:写下的名字
+  finished: false,    // 终章:结局已展示
 };
 
 // --- toast 单例(P5/P6 共用) ---
@@ -66,6 +78,7 @@ const dialogue = createDialogue(state, {
   openDialogue: (id) => dialogue.open(id),
   toast,
   onIntentSend: (text) => (intent ? intent.send(text) : Promise.resolve()),
+  onDialogueClose: () => { if (state.finished) showEnding(); },   // 终章判词展示后弹结局卡
 });
 
 // --- 场景管理器(扩内容:多岛屿 kit + 每场景 NPC/交互点装配销毁) ---
@@ -103,7 +116,7 @@ function hideTransition() { transCard.style.opacity = '0'; }
 function enterScene(name) {
   teardownScene();
   const kit = SCENE_BUILDERS[name](scene);
-  const npc = SCENE_NPC_BUILDERS[name](scene);
+  const npc = SCENE_NPC_BUILDERS[name] ? SCENE_NPC_BUILDERS[name](scene) : null;   // 太阳岛/伊萨卡 NPC 在 kit 内
   const interactions = createInteractions(scene, state, {
     isDialogueOpen: () => dialogue.isOpen(),
     openDialogue: (id) => dialogue.open(id),
@@ -114,18 +127,56 @@ function enterScene(name) {
   setActiveTerrain({ height: kit.height, radius: kit.radius });
   character.setPos(kit.spawn.x, kit.spawn.z);
   props.group.visible = (name === 'aeaea');   // 埃阿亚道具只在埃阿亚岛可见
+  setSceneAudio(name);                       // P7:场景环境音切换
   currentScene = { name, kit, npc, interactions };
 }
 
-/* 航渡:过场卡 → 场景切换;冥界对齐 2D 版 GATES 门控(交付玛草后解锁) */
+/* 航渡：过场卡 → 场景切换；门控链对齐 2D 版 GATES（冥界=交付玛草 → 太阳岛=预言 → 伊萨卡=太阳岛完成） */
 function travel(to) {
   if (to === 'hades' && !state.delivered) {
     toast('冥界的船不载空手的人——先把女巫的活儿干完。');
     return;
   }
+  if (to === 'suns' && !state.prophecy) {
+    toast('先去冥界问那位看不见的老人——没有预言，船不去太阳岛。');
+    return;
+  }
+  if (to === 'ithaca' && !state.sunDone) {
+    toast('伊萨卡的门还没开——先去太阳岛落下你的誓言。');
+    return;
+  }
   const info = SCENE_INFO[to];
   showTransition(info.title, info.sub);
   setTimeout(() => { enterScene(to); hideTransition(); }, 2400);
+}
+
+/* 终章结局卡（伊萨卡认名后触发） */
+const endingCard = document.createElement('div');
+endingCard.id = 'endingCard';
+endingCard.style.cssText = 'position:fixed;inset:0;z-index:70;display:none;flex-direction:column;' +
+  'align-items:center;justify-content:center;background:rgba(5,7,12,.92);color:#e8eef6;' +
+  'font:16px/1.9 "Segoe UI",system-ui;padding:40px;text-align:center';
+const endingTitle = document.createElement('div');
+endingTitle.style.cssText = 'font:600 26px/1.4 "Segoe UI",system-ui;letter-spacing:4px;color:#e8a84a;margin-bottom:18px';
+const endingVerdict = document.createElement('div');
+endingVerdict.style.cssText = 'white-space:pre-line;max-width:560px;color:#dfe9f4';
+const endingStats = document.createElement('div');
+endingStats.style.cssText = 'margin-top:18px;font:14px/1.7 "Segoe UI",system-ui;color:#9fb2c8;letter-spacing:1px';
+const endingRestart = document.createElement('button');
+endingRestart.textContent = '重新航程';
+endingRestart.style.cssText = 'margin-top:26px;background:#1c324c;color:#e8eef6;border:1px solid rgba(232,160,76,.55);' +
+  'border-radius:10px;padding:10px 30px;font:15px "Segoe UI",system-ui;cursor:pointer;letter-spacing:3px';
+endingRestart.onclick = () => location.reload();
+endingCard.append(endingTitle, endingVerdict, endingStats, endingRestart);
+document.body.appendChild(endingCard);
+
+function showEnding() {
+  const v = window.__ITHACA_VERDICT__;
+  if (!v) return;
+  endingTitle.textContent = v.title;
+  endingVerdict.textContent = v.verdict;
+  endingStats.textContent = v.stats;
+  endingCard.style.display = 'flex';
 }
 
 enterScene('aeaea');
@@ -161,7 +212,13 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'e' || e.key === 'E') {
     if (!dialogue.isOpen() && currentScene) currentScene.interactions.tryInteract();
   }
+  if (e.key === 'm' || e.key === 'M') {   // P7:静音开关
+    toast(toggleMute() ? '🔇 已静音（M 恢复）' : '🔊 声音已开（M 静音）');
+  }
 });
+
+/* P7:音频在首次用户手势后启动(浏览器自动播放策略);HUD 提示 */
+window.addEventListener('pointerdown', () => { initAudio(); }, { once: true });
 
 // 调试/测试钩子(P7 性能终审与自动化截图用)
 window.__AEAEA__ = {
@@ -175,6 +232,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  postfx.resize(window.innerWidth, window.innerHeight);
 });
 
 // --- 主循环 + 调试 HUD(P7 性能终审看这里) ---
@@ -192,13 +250,14 @@ renderer.setAnimationLoop(() => {
     if (currentScene.npc) currentScene.npc.update(dt, character.state);   // NPC 面向玩家
     currentScene.interactions.update(dt, character.state);   // 最近交互点 + 提示条;P6:高亮脉冲
   }
+  updateAudio(dt, elapsed);   // P7:环境音调度
   character.update(dt);
-  renderer.render(scene, camera);
+  postfx.render(elapsed);   // P7:后处理(vignette+胶片颗粒)
 
   frames += 1;
   acc += dt;
   if (acc >= 0.5) {
-    const r = renderer.info.render;
+    const r = postfx.sceneStats;   // P7:场景统计（postfx 双 pass，直接读 renderer.info 会拿到 quad 的）
     const s = character.state;
     showHUD(`fps ${Math.round(frames / acc)} | tris ${(r.triangles / 1000).toFixed(1)}k | calls ${r.calls}\n` +
       `x ${s.x.toFixed(1)} z ${s.z.toFixed(1)} | WASD 移动 · Shift 奔跑 · E 交互 · 拖拽旋转` +

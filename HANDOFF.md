@@ -79,6 +79,7 @@ hades_07"怎么渡过冥河"→导航到地点——前者就是全仓库头号�
 - 待办：**P2 资产生产**（唯一需要用户动手的阶段：A1/A2 参考表 prompt 在 `PIPELINE.md` §2，生成后 Tripo 提交）；P3 组装前置 P2，但 P4 角色控制可用占位胶囊先行；`tools/clean_asset.py`、`tools/review_shots.py`（Blender 4.x）已就绪
 - **（12-06）P6 ✅ Xing 意图接入**：`intent.js` + `intent-proxy.py`（mock/teleai/local 三模式）+ 对话自由输入行 + gather 金光高亮 + 断网兜底；接手修两处真 bug（兜底置信度 0.5→1.0、key.txt 逐行解析）；teleai 真实模型 E2E 515ms 内正确；生产期 `/intent` 代理部署入 3D 账本 §7 待办池。3D 线进度：P0/PD/P1/P4/P5/P6 ✅，剩 P2（👤 用户资产）→ P3 → P7
 - **（12-06 扩内容）3D 第二章·冥界落地**（用户拍板「3D 版扩内容，做更多岛屿」）：场景管理器（scenes.js kit 注册表 + 渡冥河/归航过场 + 地形间接层）+ hades.js 程序化冥界（灰岩岸/冥河/磷光亡魂/特瑞西阿斯）+ 预言链对话（长路/捷径落 state.prophecy）+ 栈桥门控（交付玛草解锁，对齐 2D GATES）+ 意图词表冥界语义。全链路 E2E 绿（往返两岛、意图 talk_to、门控负例、tris 20.3k 预算内）；冥界全程序化兜底（P2 资产未就绪）
+- **（12-06 总攻）3D 第四章太阳岛 + 终章伊萨卡 + P7 打磨**（用户「从头到尾解决」）：子智能体并行写 suns.js/ithaca.js（黄昏金草原+圣牛+祭坛 / 黎明宴厅+十二斧+佩涅洛佩），主会话集成（对话节点+门控链+结局卡）；修四个真 bug（pick set 落账 / next 自动推进 / currentId 同步 / 判词填充）；P7 落地 postfx（vignette+胶片颗粒）+ audio（程序化五层环境音）+ HUD 统计修正。**全旅程 E2E 绿**：埃阿亚任务链→冥界预言→太阳岛报真名守誓→伊萨卡三问认名→判词「奥德修斯 · 归乡」→结局卡；ithaca tris 20.6k/calls 58 预算内；P2 资产仍未就绪（等用户 Tripo glb），P3/P7 发布待资产或直发程序化版
 - **（11-07 傍晚 polish，11-07 晚已补账）**：3d/app/src/world.js 有 P1 遗留项 polish（①草叶"芯片感"→收尖叶片；②天水交界缝→地平线取雾色本尊；火粒 additive 堆白→顶点色渐变）+ favicon 进 3d app（`public/ui/`）+ 截图 `shots/3d-polish.png`/`3d-scene-polish.png`——**3d/HANDOFF.md 已补账**（§0 补账注 + §4-P1 打磨清账与 p1-persp.png 佚失勘误），阶段状态无变化（仍 P0/PD/P1 ✅）
 
 ### 5. 第二章冥界（2D）实装 + 剧情圣经全章补全（11-07）
