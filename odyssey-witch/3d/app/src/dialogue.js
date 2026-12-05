@@ -94,6 +94,42 @@ export const DIALOGUE = {
       { label: '讨活儿', next: 'circe_job' },
     ],
   },
+  /* 第二章 · 冥界（扩内容）：特瑞西阿斯预言链 */
+  seer_intro: {
+    speaker: '特瑞西阿斯', portrait: 'ui/seer.jpg',
+    text: '河雾里立着一个影子。盲眼的老人侧耳：「先献祭，亡者才肯听活人说话。」',
+    choices: [
+      { label: '向冥河献祭', next: 'seer_offer' },
+      { label: '告辞', next: null },
+    ],
+  },
+  seer_offer: {
+    speaker: '你', portrait: 'ui/seer.jpg',
+    text: '你将蜂蜜酒与清水洒进冥河。水面静了——亡魂让出一条路。',
+    set: { offered: true },
+    next: null,
+  },
+  seer_talk: {
+    speaker: '特瑞西阿斯', portrait: 'ui/seer.jpg',
+    text: '你的血气我认得——上次它带着一身特洛伊的烟来。十年了，你终于来问路。',
+    choices: [
+      { label: '长路', next: 'seer_long', toastText: '预言落定：长路——绕过爱琴海，波塞冬的怒火会平。' },
+      { label: '捷径', next: 'seer_short', toastText: '预言落定：捷径——省下的时日，要拿别的东西还。' },
+      { label: '告辞', next: null },
+    ],
+  },
+  seer_long: {
+    speaker: '特瑞西阿斯', portrait: 'ui/seer.jpg',
+    text: '长路：风会记得你。绕过爱琴海，波塞冬的怒火会平。回家——但慢。',
+    set: { prophecy: 'long' },
+    next: null,
+  },
+  seer_short: {
+    speaker: '特瑞西阿斯', portrait: 'ui/seer.jpg',
+    text: '捷径：横渡。但省下的时日，要拿别的东西还——海神的账，人间还。',
+    set: { prophecy: 'short' },
+    next: null,
+  },
 };
 
 /* 交付选项：herbs>=3 时 circe_root 追加「交付玛草」 */
@@ -121,7 +157,6 @@ export function createDialogue(state, hooks) {
   const head = document.createElement('div');
   head.style.cssText = 'display:flex;align-items:center;gap:12px;margin-bottom:12px';
   const portrait = document.createElement('img');
-  portrait.src = 'ui/circe.jpg';
   portrait.style.cssText = 'width:64px;height:64px;border-radius:10px;object-fit:cover;' +
     'border:1px solid rgba(232,160,76,.5);background:#1a2436';
   const who = document.createElement('div');
@@ -162,6 +197,7 @@ export function createDialogue(state, hooks) {
   function render() {
     const node = current;
     who.textContent = node.speaker || '';
+    portrait.src = node.portrait || 'ui/circe.jpg';
     if (typing) { clearInterval(typing); typing = null; }
     text.textContent = '';
     let i = 0;
@@ -249,6 +285,7 @@ export function createDialogue(state, hooks) {
       state.salve = (state.salve || 0) + 1;
       hooks.toast(`药膏入手。（钱袋 ${state.drachma} 德拉克马）`);
     }
+    if (choice.toastText) hooks.toast(choice.toastText);   // 预言落定等叙事反馈
     current = choice.next ? DIALOGUE[choice.next] : null;
     if (!current) { close(); return; }
     render();

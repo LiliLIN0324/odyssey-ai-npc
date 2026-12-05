@@ -1,15 +1,14 @@
-// 入口:渲染器 + 相机 + 主循环;世界装配交给 world.js,角色控制 character.js,
-// P5:NPC(interact/dialogue)接入——E 键交互四链路:交谈/采集/阅读/交付。
-// P6:意图接入(intent.js)——对话面板自由输入 → /intent 代理 → 动作映射 + 离线兜底。
+// 入口:渲染器 + 相机 + 主循环;世界装配交给 scenes.js(多场景 kit),角色控制 character.js,
+// P5:NPC(interact/dialogue)接入——E 键交互;P6:意图接入(intent.js);
+// 扩内容:场景管理器——埃阿亚岛 ⇄ 冥界(渡冥河过场 + 特瑞西阿斯预言链)。
 import * as THREE from 'three';
-import { buildWorld } from './world.js';
 import { createCharacterController } from './character.js';
 import { createProps } from './props.js';
-import { createNpc } from './npc.js';
-import { createInteractions } from './interact.js';
 import { createDialogue } from './dialogue.js';
+import { createInteractions } from './interact.js';
 import { createIntentClient } from './intent.js';
 import { initUI } from './ui.js';
+import { SCENE_BUILDERS, SCENE_NPC_BUILDERS, SCENE_INFO, setActiveTerrain } from './scenes.js';
 
 const { showHUD } = initUI();
 
@@ -22,7 +21,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
-// --- 场景(背景与雾由 buildWorld 设置) ---
+// --- 场景(背景与雾由各场景 kit 设置) ---
 const scene = new THREE.Scene();
 
 // --- 相机(P4 起由 character.js 第三人称跟随接管机位) ---
@@ -30,13 +29,12 @@ const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerH
 // 初始机位放在受光面(太阳在 -x/+z 象限),逆光剪影留给叙事镜头
 camera.position.set(-46, 30, 52);
 
-// --- 世界(P1:岛/海/天/光/草/火) ---
-const world = buildWorld(scene);
+// --- 世界(P1:岛/海/天/光/草/火)——由 scenes.js buildAeaeaKit 在 enterScene 时装配 ---
 
 // --- Tripo 资产接入(P3 预留：依赖 public/assets/props.json；glb 缺失时静默跳过) ---
 const props = createProps(scene);
 
-// --- 叙事状态(P5:德拉克马/玛草/旗标——对话节点 set 落账) ---
+// --- 叙事状态(P5:德拉克马/玛草/旗标——对话节点 set 落账;第二章:offered/prophecy) ---
 const state = {
   drachma: 5,
   herbs: 0,
@@ -47,6 +45,8 @@ const state = {
   tabletRead: false,
   heardHook: false,
   salve: 0,
+  offered: false,      // 第二章:已向冥河献祭
+  prophecy: null,      // 第二章:预言 long/short
 };
 
 // --- toast 单例(P5/P6 共用) ---
@@ -60,13 +60,7 @@ function toast(msg) {
 // --- 角色与控制(P4:WASD/手柄移动 + 拖拽相机 + 滚轮缩放) ---
 const character = createCharacterController(scene, camera, renderer.domElement);
 
-// --- NPC(P5:喀耳刻程序化女巫) ---
-const npc = createNpc(scene);
-
-// --- 意图客户端(P6:先声明,对话创建后回填;send 在玩家输入时才用到) ---
-let intent = null;
-
-// --- 对话(P5:节点图 UI + P6 自由输入行) ---
+// --- 对话(P5 节点图 UI + P6 自由输入行;全局单例,跨场景复用) ---
 const dialogue = createDialogue(state, {
   isDialogueOpen: () => dialogue.isOpen(),
   openDialogue: (id) => dialogue.open(id),
@@ -74,24 +68,86 @@ const dialogue = createDialogue(state, {
   onIntentSend: (text) => (intent ? intent.send(text) : Promise.resolve()),
 });
 
-// --- 交互点(P5:喀耳刻/玛草丛×3/石碑 + E 提示条;P6:gather 高亮) ---
-const interactions = createInteractions(scene, state, {
-  isDialogueOpen: () => dialogue.isOpen(),
-  openDialogue: (id) => dialogue.open(id),
-  toast,
-  playerState: () => character.state,
-});
+// --- 场景管理器(扩内容:多岛屿 kit + 每场景 NPC/交互点装配销毁) ---
+let currentScene = null;
 
-// --- 意图客户端装配(P6:URL/localStorage 配置,默认 mock) ---
-intent = createIntentClient({
+function teardownScene() {
+  if (!currentScene) return;
+  currentScene.kit.dispose();
+  if (currentScene.npc) scene.remove(currentScene.npc.root);
+  currentScene.interactions.dispose();
+  currentScene = null;
+}
+
+/* 过场卡(渡冥河/归航):DOM 覆盖层淡入淡出 */
+const transCard = document.createElement('div');
+transCard.id = 'transitionCard';
+transCard.style.cssText = 'position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;' +
+  'align-items:center;justify-content:center;background:#05070c;color:#e8eef6;opacity:0;' +
+  'transition:opacity .9s ease;pointer-events:none';
+const transTitle = document.createElement('div');
+transTitle.style.cssText = 'font:600 30px/1.3 "Segoe UI",system-ui;letter-spacing:6px;text-align:center';
+const transSub = document.createElement('div');
+transSub.style.cssText = 'margin-top:14px;font:15px/1.6 "Segoe UI",system-ui;color:#9fb2c8;' +
+  'letter-spacing:2px;text-align:center';
+transCard.append(transTitle, transSub);
+document.body.appendChild(transCard);
+
+function showTransition(title, sub) {
+  transTitle.textContent = title;
+  transSub.textContent = sub || '';
+  transCard.style.opacity = '1';
+}
+function hideTransition() { transCard.style.opacity = '0'; }
+
+function enterScene(name) {
+  teardownScene();
+  const kit = SCENE_BUILDERS[name](scene);
+  const npc = SCENE_NPC_BUILDERS[name](scene);
+  const interactions = createInteractions(scene, state, {
+    isDialogueOpen: () => dialogue.isOpen(),
+    openDialogue: (id) => dialogue.open(id),
+    toast,
+    playerState: () => character.state,
+    onTravel: (to) => travel(to),
+  }, kit.points);
+  setActiveTerrain({ height: kit.height, radius: kit.radius });
+  character.setPos(kit.spawn.x, kit.spawn.z);
+  props.group.visible = (name === 'aeaea');   // 埃阿亚道具只在埃阿亚岛可见
+  currentScene = { name, kit, npc, interactions };
+}
+
+/* 航渡:过场卡 → 场景切换;冥界对齐 2D 版 GATES 门控(交付玛草后解锁) */
+function travel(to) {
+  if (to === 'hades' && !state.delivered) {
+    toast('冥界的船不载空手的人——先把女巫的活儿干完。');
+    return;
+  }
+  const info = SCENE_INFO[to];
+  showTransition(info.title, info.sub);
+  setTimeout(() => { enterScene(to); hideTransition(); }, 2400);
+}
+
+enterScene('aeaea');
+
+// --- 意图客户端(P6:URL/localStorage 配置,默认 mock) ---
+const intent = createIntentClient({
   state,
-  interactions,
+  getInteractions: () => (currentScene ? currentScene.interactions : null),   // 场景切换后动态取
   hooks: {
     toast,
     playerState: () => character.state,
-    faceNpc() {   // talk_to:转向喀耳刻(角色朝向 + 相机退到背后)
+    faceNpc() {   // talk_to:转向最近的可交谈点(喀耳刻/特瑞西阿斯)
       const s = character.state;
-      const want = Math.atan2(npc.position.x - s.x, npc.position.z - s.z);
+      const pts = (currentScene && currentScene.interactions.points || [])
+        .filter((p) => p.type === 'talk');
+      if (!pts.length) return;
+      let target = pts[0], bd = Infinity;
+      for (const p of pts) {
+        const d = Math.hypot(s.x - p.pos.x, s.z - p.pos.z);
+        if (d < bd) { bd = d; target = p; }
+      }
+      const want = Math.atan2(target.pos.x - s.x, target.pos.z - s.z);
       s.faceYaw = want;
       s.camYaw = want + Math.PI;
     },
@@ -103,12 +159,16 @@ intent.setDialogue(dialogue);
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.key === 'e' || e.key === 'E') {
-    if (!dialogue.isOpen()) interactions.tryInteract();
+    if (!dialogue.isOpen() && currentScene) currentScene.interactions.tryInteract();
   }
 });
 
 // 调试/测试钩子(P7 性能终审与自动化截图用)
-window.__AEAEA__ = { renderer, scene, camera, character, props, npc, interactions, dialogue, intent, state };
+window.__AEAEA__ = {
+  renderer, scene, camera, character, props, dialogue, intent, state,
+  travel,
+  get sceneName() { return currentScene ? currentScene.name : null; },
+};
 
 // --- 自适应 ---
 window.addEventListener('resize', () => {
@@ -127,9 +187,11 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1);
   elapsed += dt;
   character.setLocked(dialogue.isOpen());   // P5:对话时锁移动
-  world.update(dt, elapsed, character.state);   // 角色状态传给世界：阴影相机随人移动（world.js）
-  npc.update(dt, character.state);             // P5:喀耳刻面向玩家
-  interactions.update(dt, character.state);    // P5:最近交互点 + 提示条;P6:高亮脉冲
+  if (currentScene) {
+    currentScene.kit.update(dt, elapsed, character.state);   // 世界更新(阴影盒随人/水波/火)
+    if (currentScene.npc) currentScene.npc.update(dt, character.state);   // NPC 面向玩家
+    currentScene.interactions.update(dt, character.state);   // 最近交互点 + 提示条;P6:高亮脉冲
+  }
   character.update(dt);
   renderer.render(scene, camera);
 
@@ -138,7 +200,9 @@ renderer.setAnimationLoop(() => {
   if (acc >= 0.5) {
     const r = renderer.info.render;
     const s = character.state;
-    showHUD(`fps ${Math.round(frames / acc)} | tris ${(r.triangles / 1000).toFixed(1)}k | calls ${r.calls}\nx ${s.x.toFixed(1)} z ${s.z.toFixed(1)} | WASD 移动 · Shift 奔跑 · E 交互 · 拖拽旋转`);
+    showHUD(`fps ${Math.round(frames / acc)} | tris ${(r.triangles / 1000).toFixed(1)}k | calls ${r.calls}\n` +
+      `x ${s.x.toFixed(1)} z ${s.z.toFixed(1)} | WASD 移动 · Shift 奔跑 · E 交互 · 拖拽旋转` +
+      (currentScene ? ` · ${SCENE_INFO[currentScene.name].title}` : ''));
     frames = 0;
     acc = 0;
   }

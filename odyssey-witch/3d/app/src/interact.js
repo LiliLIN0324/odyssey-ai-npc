@@ -1,9 +1,12 @@
-// P5 · interact.js —— 交互点注册表 + 最近检测 + E 提示 + 采集/阅读。
-// 交互点：喀耳刻(对话, r=3.2m) · 玛草丛×3(采集, r=2m) · 石碑(阅读, r=2.5m)。
+// P5 · interact.js —— 交互点注册表 + 最近检测 + E 提示 + 采集/阅读/献祭/航渡。
+// 多场景（扩内容）：createInteractions(scene, state, hooks, pointsSpec)——
+//   pointsSpec 为 null → 埃阿亚默认点集（喀耳刻/玛草丛×3/石碑）；
+//   pointsSpec 给定（冥界）→ 按 spec 建标记柱，type 决定 E 行为。
+// 交互点：talk(开对话, nodeWhen 可按状态换节点) · gather(采集) · read(阅读) · offer(献祭) · travel(场景切换)。
 // 资产未就绪时玛草丛/石碑用程序化低多边形兜底（P2 glb 就绪后由 props.json 覆盖坐标即可）。
 import * as THREE from 'three';
 import { PALETTE } from './palette.js';
-import { islandHeight } from './world.js';
+import { terrainHeight } from './world.js';
 
 /* 玛草丛位置（东草地两丛 + 西坡一丛；避开小屋坡顶与火堆） */
 const HERB_SPOTS = [
@@ -13,55 +16,102 @@ const HERB_SPOTS = [
 ];
 const STELE_POS = { x: 23.5, z: -5.5 };     // 东侧高地
 
-export function createInteractions(scene, state, hooks) {
-  /* ---------- 玛草丛（InstancedMesh：每丛 7 叶，采后沉入地下渐隐） ---------- */
-  const bladeGeo = new THREE.BoxGeometry(0.05, 0.42, 0.05);
-  bladeGeo.translate(0, 0.21, 0);
-  const bladeMat = new THREE.MeshStandardMaterial({ color: PALETTE.herbGreen, roughness: 0.95, flatShading: true });
-  const herbs = HERB_SPOTS.map((spot) => {
-    const im = new THREE.InstancedMesh(bladeGeo, bladeMat, 7);
-    im.castShadow = true;
-    const dummy = new THREE.Object3D();
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2 + (spot.x % 1.7);
-      dummy.position.set(spot.x + Math.cos(a) * 0.22, islandHeight(spot.x, spot.z), spot.z + Math.sin(a) * 0.22);
-      dummy.rotation.set((Math.sin(i * 2.3) * 0.16), a, 0);
-      dummy.updateMatrix();
-      im.setMatrixAt(i, dummy.matrix);
-    }
-    im.instanceMatrix.needsUpdate = true;
-    im.userData.spot = spot;
-    im.userData.gathered = false;
-    im.userData.sink = 0;                    // 采集后下沉进度
-    scene.add(im);
-    return im;
-  });
+function markerMesh(type) {
+  // 冥界交互点标记：细柱 + 顶环（talk 金 / offer 磷光 / travel 沙）
+  const g = new THREE.Group();
+  const col = type === 'offer' ? PALETTE.phosphor
+    : type === 'travel' ? PALETTE.cliffLight : PALETTE.duskGold;
+  const post = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.05, 0.07, 1.1, 6),
+    new THREE.MeshStandardMaterial({ color: col, roughness: 0.8, flatShading: true, emissive: col, emissiveIntensity: 0.25 }),
+  );
+  post.position.y = 0.55;
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.4, 0.03, 6, 20),
+    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7 }),
+  );
+  ring.rotation.x = Math.PI / 2; ring.position.y = 1.12;
+  g.add(post, ring);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
 
-  /* ---------- 石碑（的程序化兜底：石座 + 刻字面） ---------- */
-  const stele = new THREE.Group();
-  const stoneMat = new THREE.MeshStandardMaterial({ color: PALETTE.cliffDark, roughness: 0.95, flatShading: true });
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.5, 0.22), stoneMat);
-  slab.position.y = 0.75;
-  stele.add(slab);
-  const face = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.2, 0.06), new THREE.MeshStandardMaterial({ color: 0x8f7a5c, roughness: 0.9, flatShading: true }));
-  face.position.set(0, 0.78, 0.13);
-  stele.add(face);
-  stele.position.set(STELE_POS.x, islandHeight(STELE_POS.x, STELE_POS.z), STELE_POS.z);
-  stele.rotation.y = -Math.PI * 0.15;
-  stele.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  scene.add(stele);
+/* ---------- DOM 提示条（模块级单例：切场景不重复建） ---------- */
+const hint = document.createElement('div');
+hint.id = 'interactHint';
+hint.style.cssText = 'position:fixed;left:50%;bottom:14%;transform:translateX(-50%);z-index:20;display:none;' +
+  'background:rgba(8,14,24,.78);color:#e8eef6;font:14px/1.4 "Segoe UI",system-ui;' +
+  'padding:9px 18px;border-radius:999px;border:1px solid rgba(232,160,76,.55);letter-spacing:1px;' +
+  'pointer-events:none;backdrop-filter:blur(2px)';
+document.body.appendChild(hint);
 
-  /* ---------- 交互注册表 ---------- */
-  const points = [
-    { id: 'circe', r: 3.2, label: 'E · 与喀耳刻交谈', type: 'talk',
-      pos: { x: 9.6, z: 9.9 }, mesh: null },
-    { id: 'stele', r: 2.5, label: 'E · 端详石碑', type: 'read',
-      pos: STELE_POS, mesh: stele },
-  ];
-  HERB_SPOTS.forEach((spot, i) => points.push({
-    id: 'herb' + i, r: 2.0, label: 'E · 采集玛草', type: 'gather',
-    pos: spot, mesh: herbs[i],
-  }));
+export function createInteractions(scene, state, hooks, pointsSpec) {
+  const root = new THREE.Group();   // 场景切换销毁根（全部交互网格挂这里）
+  scene.add(root);
+
+  /* ---------- 埃阿亚默认点集（无 spec 时） ---------- */
+  let herbs = [];
+  let stele = null;
+  let points;
+  if (!pointsSpec) {
+    /* 玛草丛（InstancedMesh：每丛 7 叶，采后沉入地下渐隐） */
+    const bladeGeo = new THREE.BoxGeometry(0.05, 0.42, 0.05);
+    bladeGeo.translate(0, 0.21, 0);
+    const bladeMat = new THREE.MeshStandardMaterial({ color: PALETTE.herbGreen, roughness: 0.95, flatShading: true });
+    herbs = HERB_SPOTS.map((spot) => {
+      const im = new THREE.InstancedMesh(bladeGeo, bladeMat, 7);
+      im.castShadow = true;
+      const dummy = new THREE.Object3D();
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2 + (spot.x % 1.7);
+        dummy.position.set(spot.x + Math.cos(a) * 0.22, terrainHeight(spot.x, spot.z), spot.z + Math.sin(a) * 0.22);
+        dummy.rotation.set((Math.sin(i * 2.3) * 0.16), a, 0);
+        dummy.updateMatrix();
+        im.setMatrixAt(i, dummy.matrix);
+      }
+      im.instanceMatrix.needsUpdate = true;
+      im.userData.spot = spot;
+      im.userData.gathered = false;
+      im.userData.sink = 0;                    // 采集后下沉进度
+      root.add(im);
+      return im;
+    });
+
+    /* 石碑（程序化兜底：石座 + 刻字面） */
+    stele = new THREE.Group();
+    const stoneMat = new THREE.MeshStandardMaterial({ color: PALETTE.cliffDark, roughness: 0.95, flatShading: true });
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.5, 0.22), stoneMat);
+    slab.position.y = 0.75;
+    stele.add(slab);
+    const face = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.2, 0.06), new THREE.MeshStandardMaterial({ color: 0x8f7a5c, roughness: 0.9, flatShading: true }));
+    face.position.set(0, 0.78, 0.13);
+    stele.add(face);
+    stele.position.set(STELE_POS.x, terrainHeight(STELE_POS.x, STELE_POS.z), STELE_POS.z);
+    stele.rotation.y = -Math.PI * 0.15;
+    stele.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    root.add(stele);
+
+    points = [
+      { id: 'circe', r: 3.2, label: 'E · 与喀耳刻交谈', type: 'talk', node: 'circe_root',
+        pos: { x: 9.6, z: 9.9 }, mesh: null },
+      { id: 'stele', r: 2.5, label: 'E · 端详石碑', type: 'read', node: 'tablet_read',
+        pos: STELE_POS, mesh: stele },
+      { id: 'dock', r: 3.0, label: 'E · 雇船渡冥河', type: 'travel', to: 'hades',
+        pos: { x: 0, z: 54 }, mesh: null },
+    ];
+    HERB_SPOTS.forEach((spot, i) => points.push({
+      id: 'herb' + i, r: 2.0, label: 'E · 采集玛草', type: 'gather',
+      pos: spot, mesh: herbs[i],
+    }));
+  } else {
+    /* 冥界等场景：按 spec 建标记柱 */
+    points = pointsSpec.map((p) => {
+      const m = markerMesh(p.type);
+      m.position.set(p.pos.x, terrainHeight(p.pos.x, p.pos.z), p.pos.z);
+      root.add(m);
+      return { ...p, mesh: m };
+    });
+  }
 
   /* ---------- 采集高亮（P6 意图接入：gather 引导的金光圈） ---------- */
   const ringGeo = new THREE.TorusGeometry(0.55, 0.045, 6, 24);
@@ -78,9 +128,9 @@ export function createInteractions(scene, state, hooks) {
     for (const spot of spots) {
       const ring = new THREE.Mesh(ringGeo, ringMat);
       ring.rotation.x = Math.PI / 2;
-      ring.position.set(spot.x, islandHeight(spot.x, spot.z) + 0.06, spot.z);
+      ring.position.set(spot.x, terrainHeight(spot.x, spot.z) + 0.06, spot.z);
       ring.visible = true;
-      scene.add(ring);
+      root.add(ring);
       rings.push(ring);
     }
     highlightUntil = performance.now() + 12000;
@@ -116,14 +166,7 @@ export function createInteractions(scene, state, hooks) {
     return { gathered, highlighted: left.length };
   }
 
-  /* ---------- DOM 提示条（单例，复用） ---------- */
-  const hint = document.createElement('div');
-  hint.id = 'interactHint';
-  hint.style.cssText = 'position:fixed;left:50%;bottom:14%;transform:translateX(-50%);z-index:20;display:none;' +
-    'background:rgba(8,14,24,.78);color:#e8eef6;font:14px/1.4 "Segoe UI",system-ui;' +
-    'padding:9px 18px;border-radius:999px;border:1px solid rgba(232,160,76,.55);letter-spacing:1px;' +
-    'pointer-events:none;backdrop-filter:blur(2px)';
-  document.body.appendChild(hint);
+  /* ---------- DOM 提示条（模块级单例，见文件上方） ---------- */
 
   let active = null;
   let selfTime = 0;   // 高亮脉冲用（与主循环同源的时钟）
@@ -162,7 +205,7 @@ export function createInteractions(scene, state, hooks) {
     } else hint.style.display = 'none';
   }
 
-  /* E 触发：采集落账；对话/阅读交给 hooks 打开对话节点 */
+  /* E 触发：按 type 分发——采集落账；对话/阅读/献祭开节点；travel 切场景 */
   function tryInteract() {
     if (!active || hooks.isDialogueOpen()) return false;
     const p = active;
@@ -170,13 +213,20 @@ export function createInteractions(scene, state, hooks) {
       if (gatherAt(p)) hooks.toast(`采了一株玛草。（背包：${state.herbs} 株）`);
       return true;
     }
-    if (p.type === 'talk') hooks.openDialogue('circe_root');
-    if (p.type === 'read') hooks.openDialogue('tablet_read');
+    if (p.type === 'talk') {
+      const node = typeof p.nodeWhen === 'function' ? p.nodeWhen(state) : p.node;
+      hooks.openDialogue(node || 'circe_root');
+      return true;
+    }
+    if (p.type === 'read') { hooks.openDialogue(p.node || 'tablet_read'); return true; }
+    if (p.type === 'offer') { hooks.openDialogue(p.node || 'seer_offer'); return true; }
+    if (p.type === 'travel') { if (hooks.onTravel) hooks.onTravel(p.to || 'aeaea'); return true; }
     return true;
   }
 
   return {
     update, tryInteract, points, herbs, stele, gatherAction, clearHighlight,
     get highlighted() { return rings.filter((r) => r.visible).length },
+    dispose() { scene.remove(root); },
   };
 }

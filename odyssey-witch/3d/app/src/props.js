@@ -48,6 +48,8 @@ export function createProps(scene) {
   const missing = [];
   const loaded = new Map();
   let ready = false;
+  const group = new THREE.Group();   // 场景管理器按场景显隐（冥界不显示埃阿亚道具）
+  scene.add(group);
 
   run();
 
@@ -113,7 +115,7 @@ export function createProps(scene) {
           node.rotation.y = spec.rotY || 0;
           node.scale.setScalar(spec.scale || 1);
           node.name = `prop:${spec.id}${i ? `#${i}` : ''}`;
-          scene.add(node);
+          group.add(node);
         });
 
         if (spec.budgetTris && tris > spec.budgetTris) {
@@ -135,6 +137,7 @@ export function createProps(scene) {
   return {
     stats,
     missing,
+    group,
     get ready() { return ready; },
     get(id) { return loaded.get(id) || null; },
     update() {},

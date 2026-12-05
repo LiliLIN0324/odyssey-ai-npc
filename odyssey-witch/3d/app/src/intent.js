@@ -36,15 +36,16 @@ function fallbackParse(text) {
   if (/买|药膏|要药|来[一份瓶]|给我[一瓶]/.test(t)) {
     return { category: 'buy_item', args: count ? { 物品: '药膏', 数量: count } : { 物品: '药膏' }, confidence: 1.0, offline: true };
   }
-  if (/喀耳刻|女巫|说话|交谈|聊天|问路|听预言|讨活|活儿/.test(t)) {
+  if (/喀耳刻|女巫|说话|交谈|聊天|问路|听预言|讨活|活儿|冥界|冥河|特瑞西阿斯|亡魂|预言|河/.test(t)) {
     return { category: 'talk_to', args: {}, confidence: 1.0, offline: true };
   }
   return { category: 'other', args: {}, confidence: 1.0, offline: true };
 }
 
-export function createIntentClient({ state, interactions, hooks }) {
+export function createIntentClient({ state, getInteractions, hooks }) {
   const mode = resolveMode();
   let dialogue = null;
+  const interactions = () => getInteractions();   // 场景切换后动态取当前交互点
 
   async function callProxy(text) {
     const ctrl = new AbortController();
@@ -87,18 +88,24 @@ export function createIntentClient({ state, interactions, hooks }) {
       hooks.toast('你正与她说话。');
       return;
     }
-    // 转向喀耳刻（相机/角色朝向 NPC），再开对话
-    hooks.faceNpc();
-    const p = interactions.points.find((x) => x.id === 'circe');
+    // 转向最近的可交谈点（喀耳刻 / 特瑞西阿斯，按当前场景），再开对话
+    const talkPoints = interactions().points.filter((x) => x.type === 'talk');
+    if (!talkPoints.length) { hooks.toast('这里没有能说话的人。'); return; }
     const s = hooks.playerState();
-    const d = Math.hypot(s.x - p.pos.x, s.z - p.pos.z);
-    if (d <= p.r) dialogue.open('circe_root');
-    else hooks.toast('喀耳刻在火堆旁——先走近些。');
+    let target = talkPoints[0], bd = Infinity;
+    for (const p of talkPoints) {
+      const d = Math.hypot(s.x - p.pos.x, s.z - p.pos.z);
+      if (d < bd) { bd = d; target = p; }
+    }
+    hooks.faceNpc();
+    const node = typeof target.nodeWhen === 'function' ? target.nodeWhen(state) : target.node;
+    if (bd <= target.r) dialogue.open(node || 'circe_root');
+    else hooks.toast('先走近些。');
   }
 
   async function applyGather(args) {
     const count = Number(args['数量'] || args.count || 1) || 1;
-    const res = interactions.gatherAction(count);
+    const res = interactions().gatherAction(count);
     if (res.gathered > 0) hooks.toast(`采了 ${res.gathered} 株玛草。（背包：${state.herbs} 株）`);
     else if (res.highlighted > 0) hooks.toast(`玛草在金光圈处——走过去按 E 采。（想采 ${count} 株）`);
     else hooks.toast('三丛玛草都采光了。');

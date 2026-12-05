@@ -4,7 +4,7 @@
 // 手柄：左摇杆移动 / 右摇杆转相机 / RT 奔跑。
 import * as THREE from 'three';
 import { PALETTE } from './palette.js';
-import { islandHeight, ISLAND_RADIUS } from './world.js';
+import { terrainHeight, terrainRadius } from './world.js';
 
 const SPAWN = { x: 9, z: 5 };          // 火堆(12,8)旁的空地
 const WALK_SPEED = 5.5;                // m/s
@@ -86,7 +86,7 @@ export function createCharacterController(scene, camera, dom) {
     moving: false,
     running: false,
   };
-  state.y = islandHeight(state.x, state.z);
+  state.y = terrainHeight(state.x, state.z);
 
   /* ---------- 输入 ---------- */
   const keys = new Set();
@@ -168,10 +168,10 @@ export function createCharacterController(scene, camera, dom) {
     /* 无条件封顶在岛内（离岸 8% 处，不下水）；任何来源的越界都拉回 */
     {
       const r = Math.hypot(state.x, state.z);
-      const lim = ISLAND_RADIUS * 0.92;
+      const lim = terrainRadius() * 0.92;
       if (r > lim) { state.x *= lim / r; state.z *= lim / r; }
     }
-    state.y = islandHeight(state.x, state.z);
+  state.y = terrainHeight(state.x, state.z);
 
     /* 角色姿态：位置/朝向/走路摆动 */
     root.position.set(state.x, state.y, state.z);
@@ -218,7 +218,7 @@ export function createCharacterController(scene, camera, dom) {
     update,
     state,
     root,
-    setPos(x, z) { state.x = x; state.z = z; state.y = islandHeight(x, z); },
+    setPos(x, z) { state.x = x; state.z = z; state.y = terrainHeight(x, z); },
     setLocked(v) { locked = !!v; },
   };
 }

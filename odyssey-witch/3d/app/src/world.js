@@ -8,6 +8,16 @@ import { fbm, mulberry32 } from './noise.js';
 export const ISLAND_SEED = 20261107;
 export const ISLAND_RADIUS = 60; // 米,岸线半径;地形网格比它大一圈(水下裙边)
 
+/* ---------- 地形间接层（多场景：character.js 每帧经 terrainHeight/terrainRadius 取当前场景地形） ---------- */
+let activeHeight = islandHeight;
+let activeRadius = ISLAND_RADIUS;
+export function setActiveTerrain({ height, radius } = {}) {
+  if (height) activeHeight = height;
+  if (radius) activeRadius = radius;
+}
+export function terrainHeight(x, z) { return activeHeight(x, z); }
+export function terrainRadius() { return activeRadius; }
+
 const SIZE = 170; // 地形网格边长
 const SEG = 120;  // 地形网格分段(28.8k tris)
 const GRASS_COUNT = 1500;
@@ -377,6 +387,7 @@ function updateFire(fire, elapsed) {
 
 // ---------- 装配 ----------
 export function buildWorld(scene) {
+  const added = [];   // 场景切换销毁清单（多场景支持）
   scene.background = new THREE.Color(PALETTE.oceanMid);
   scene.fog = new THREE.FogExp2(PALETTE.oceanMid, 0.008);
 
@@ -406,17 +417,20 @@ export function buildWorld(scene) {
   scene.add(sunTarget);
   const sunOffset = SUN_DIRECTION.clone().multiplyScalar(80);   // 光位 = 角色位置 + 太阳方向×80,方向恒定
 
-  scene.add(buildIsland());
+  const island = buildIsland();
+  scene.add(island); added.push(island);
 
   const water = buildWater();
-  scene.add(water.mesh);
+  scene.add(water.mesh); added.push(water.mesh);
 
-  scene.add(buildSky());
-  scene.add(buildGrass());
+  const sky = buildSky();
+  scene.add(sky); added.push(sky);
+  const grass = buildGrass();
+  scene.add(grass); added.push(grass);
 
   const fire = buildFire();
-  scene.add(fire.points);
-  scene.add(fire.light);
+  scene.add(fire.points); added.push(fire.points);
+  scene.add(fire.light); added.push(fire.light);
 
   return {
     update(_dt, elapsed, player) {
@@ -429,5 +443,6 @@ export function buildWorld(scene) {
         sunTarget.updateMatrixWorld();
       }
     },
+    dispose() { for (const o of added) scene.remove(o); },
   };
 }
