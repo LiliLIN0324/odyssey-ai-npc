@@ -1651,3 +1651,17 @@ image or video generation（只有促销期才行）… this generation is paid 
 - **验收**：①`npm run build` ✓（31 modules, 732.55 KB gzip 204.15 KB）；②2D `node --test` 36/36 绿；③`check_inline_js.py` OK。
 - **游戏流程**：加载页 → 开始 → 埃阿亚岛（章节卡"第一章"）→ E 交互 NPC → Tab 出海 → WASD 驾船在 3D 海洋上 → 靠近岛屿空格靠岸 → 章节卡 → 进入该岛场景 → E 交互 → ... → 终章伊萨卡 → 结局卡。
 
+---
+
+## §54 · 免费 3D 素材接入（2026-12-06，用户「去互联网找免费素材不要瞎建」）
+
+- **背景**：用户要求 3D 资产从互联网找免费素材替代程序化几何体。调研 Polyfork.dev（3868 个免费低模，GLB 格式，Three.js 兼容，商用免署名）+ Quaternius（CC0 Ships/RPG/Medieval Village Pack）+ Kenney.nl（CC0）。
+- **产出**：
+  1. **下载 14 个 GLB 模型**（`public/assets/models/`，共 ~3.1MB）：Trireme Warship（古希腊战船 4384 tris）/ Bay Fishing Boat / Sycamore Fig Tree / Plane Tree / Papyrus Clump / Great Altar of Sacrifice / Campfire / Pitch Torch / Clay Amphora / Marble Statue / Windlass Well / Column Run / Ruined Nave Wall / Cult Statue of Athena。
+  2. **`src/modelLoader.js`（新）**：GLTFLoader 封装——loadModel(name) 异步加载 + 缓存 + 居中 + 底部对齐；loadModels(names) 批量加载；scaleToHeight(model, height) 缩放工具。
+  3. **`src/navigation.js`**：import loadModel；异步加载 Trireme GLB 替换程序化船（ ConeGeometry+CylinderGeometry+PlaneGeometry）——模型加载失败时保留程序化备份船。
+  4. **`index.html`**：加 Three.js import map（`three` + `three/addons/`）供 GLTFLoader 解析。
+- **来源**：Polyfork.dev（CC0/商用免署名）—— `https://polyfork.dev/cdn/{id}.glb` 匿名下载，CORS-open。
+- **验收**：①`npm run build` ✓（32 modules, 733.17 KB gzip 204.41 KB）；②2D `node --test` 36/36 绿；③`check_inline_js.py` OK；④14 个 GLB 文件全部下载成功（0 失败）。
+- **后续**：场景 kit（aeolia/hades/suns/ithaca 等）可继续用 modelLoader 加载 fig-tree/altar/campfire/torch/statue/columns/amphora 等模型替换程序化几何体——当前仅 navigation.js 的船已接线，场景 kit 的道具模型待后续接线。
+

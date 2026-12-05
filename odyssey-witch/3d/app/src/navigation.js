@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { PALETTE, SUN_DIRECTION } from './palette.js';
 import { ISLANDS_3D } from './systems.js';
+import { loadModel } from './modelLoader.js';
 
 const OCEAN_SIZE = 400;
 const BOAT_SPEED = 12;       // 基础航速
@@ -65,9 +66,23 @@ export function createNavigation(scene, camera, hooks) {
     group.add(label);
   }
 
-  // --- 船 ---
+  // --- 船（异步加载 Trireme GLB 模型） ---
+  let boatModel = null;
+  loadModel('trireme').then(model => {
+    boatModel = model;
+    boatGroup.add(model);
+    // 缩放到合适大小（世界图上船约 4 单位长）
+    const box = new THREE.Box3().setFromObject(model);
+    const size = box.getSize(new THREE.Vector3());
+    const s = 4 / Math.max(size.x, size.z);
+    model.scale.setScalar(s);
+    // 居中
+    model.position.sub(box.getCenter(new THREE.Vector3()).multiplyScalar(s));
+    model.position.y += 0.5;  // 抬离水面
+  }).catch(e => console.warn('trireme load fail', e));
+
   const boatGroup = new THREE.Group();
-  // 船身
+  // 船身（程序化备份——模型加载失败时用）
   const hullGeo = new THREE.ConeGeometry(1.2, 4, 6);
   hullGeo.rotateX(Math.PI / 2);
   const hullMat = new THREE.MeshStandardMaterial({ color: 0x8b6f47, roughness: 0.7 });
