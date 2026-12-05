@@ -16,7 +16,7 @@
 | P3 | 场景组装与盲评 | ⬜ 未开始 | `app/src/scene-setup.js` + `tools/shots/` |
 | P4 | 角色与控制 | ✅ 已完成（2026-11-10，无骨骼占位方案先行） | `app/src/character.js` |
 | P5 | 交互与叙事 | ✅ 已完成（2026-12-06） | `app/src/npc.js`、`interact.js`、`dialogue.js` + `main.js` 接线 |
-| P6 | Xing 意图接入 | ⬜ 未开始 | `app/src/intent.js`、`server/intent-proxy.py` |
+| P6 | Xing 意图接入 | ✅ 已完成（2026-12-06） | `app/src/intent.js`、`server/intent-proxy.py` + `main.js`/`dialogue.js`/`interact.js` 接线 + `vite.config.js` dev 代理 |
 | P7 | 打磨与发布 | ⬜ 未开始 | 后处理、音频、`app/dist/` |
 
 状态取值：⬜ 未开始 / 🔶 进行中（写明卡点）/ ✅ 完成（附验证输出摘要）/ ⏸ 阻塞（写明等谁）。
@@ -28,6 +28,8 @@
 **交接三步**：① 读 §0 找阶段 → ② 读 §2 全局规约 + 该阶段详情 → ③ 完成后跑该阶段「验收命令」，全绿才允许勾选并更新本表。
 
 > **P5 补账（2026-12-06，agent 自主批次）**：交互与叙事全量落地——`npc.js`（喀耳刻程序化女巫：深紫袍/法杖金晶/双臂搅药动画，玩家 ≤6m 缓慢转向）、`interact.js`（交互注册表：喀耳刻 r=3.2m 交谈 / 玛草丛×3 r=2m 采集（InstancedMesh，采后下沉渐隐）/ 石碑 r=2.5m 阅读（程序化石座兜底）+ 最近点检测 + DOM 提示条 + E 边沿触发）、`dialogue.js`（§10 节点图全量：circe_root 四选一 → 买药(付钱扣 2 德拉克马)/问路/听预言/讨活儿，herbs≥3 追加交付链 → circe_truth → 石碑 tablet_read；require 置灰 / set 落账 / Esc 关闭 / 打字机）；`palette.js` 加 circeRobe/circeHair/circeStaff/herbGreen；立绘 `public/ui/circe.jpg`（concept-art 02-喀耳刻.jpg 复制）；`character.js` 加 setLocked（对话时锁移动）；`main.js` 装配 + E 键入口 + 状态（drachma 5/herbs/旗标）。**验收**：`npm run build` ✓；实机 E2E 全绿——靠近提示条 → E 开对话四选项 → 买药→付钱（drachma 5→3、salve 1）→ Esc → 采集（herbs 1、丛下沉）→ 石碑（tablet_read 文本完整）；tris 45.4k ≤ 150k、calls 33 ≤ 150；控制台 0 error；截图 `tools/shots/p5-dialogue.png`、`p5-npc.png`（视觉模型复核：女巫清晰、构图正常、无渲染错误）。**P2 资产未就绪期间全部程序化兜底，接口已留（props.json 可覆盖坐标）**。
+
+> **P6 补账（2026-12-06，接手会话）**：意图接入全量落地——`intent.js`（输入→防抖 400ms→`/intent`→动作映射；置信底线 0.6，other/低置信 → `circe_clarify` 反问不猜；`/validate` 校验桩不可达时本地兜底）、`intent-proxy.py`（mock/teleai/local 三模式，端口 8731，`/intent`+`/validate` 双端点，key 解析与根 `eval.py` 同规则）、`dialogue.js` 加自由输入行（仅喀耳刻节点）+「喀耳刻正在思索……」>300ms 占位、`interact.js` 加 gather 金光圈高亮（就近采集+引导，不瞬移玩家）、`main.js` 装配 + `faceNpc` 转向、`vite.config.js` dev 代理。**接手时修了两处真 bug**：① 离线兜底关键词匹配返回 confidence 0.5 被 0.6 底线全拦成反问（断网不可玩）→ 兜底是确定性匹配，置信度改 1.0；② `_find_key` 把带中文备注头的 key.txt 整文件当密钥 → Authorization 头 latin-1 编码炸 502 → 改逐行提取 `sk-` token（与 eval.py 一致）。**验收**：`npm run build` ✓；实机 E2E 全绿——mock「采三株玛草」→gather 数量 3（就近采 1+高亮 2）→连采三丛 herbs=3→「再采」提示采光；「打开背包」→other 反问；「买药膏」→circe_buy，钱袋 1 时校验桩拦截「钱袋不足」；>300ms 思索占位实测（stub 延迟采样）；**teleai 真实模型端到端**（key.txt 在位）：「采三株玛草」→gather 数量 3（515ms）、「买药膏」→buy_item（435ms）、「打开地图」→other；**断网**（代理杀掉）三类动作兜底全触发（offline:true）；tris 45.4k ≤ 150k、calls 33 ≤ 150；控制台 0 JS error（仅代理挂掉时 vite 代理 500 的资源日志，客户端已兜底）；截图 `tools/shots/p6-*.png`（p6-01~06，视觉复核通过）。**P6 遗留**：生产期部署 dist 后 `/intent` 无代理（vite dev 代理仅 dev 生效）——P7 发布时需同源部署 proxy 或 Cloudflare Worker 转发，记入 §7 待办池。
 
 > **P5 缺口补账（2026-11-12，源自主游戏三轮深审 D1–D29 记账）**：垂直切片交互/叙事落地仍为零——无交互注册表、无 E 键边沿检测（P5 阻塞前置）、无叙事状态量与旗标、无 `circe_root` 四选一面板、无采草交付链、无石碑阅读；另记参数偏离 §9.2、缺坡度拒绝/加速度阻尼、光照阴影细节、props 超预算仅告警、intent 模块/代理/离线兜底/校验桩缺失等 P1/P2 项。本轮未碰 `3d/app`（P2 参考表/Tripo 资产卡用户侧），明细见主仓 `.temp/audit-round3.md` 3D 线段落。
 
@@ -271,6 +273,7 @@ odyssey-witch/3d/
 5. 延迟体验：>300ms 显示"喀耳刻正在思索…"占位（对齐根 README 的 334ms 实测口径）。
 **验收命令**：`py -3 server/intent-proxy.py --mock` 后在页面输入"采三株玛草"→ 触发 gather 且 count=3；断网状态全流程仍可玩（兜底关键词匹配）；负例输入"打开背包"被归 `other` 并反问。
 **风险**：跨域 → vite dev 配 `server.proxy` 指向 8731，生产期建议同源部署。
+- 实测记录（2026-12-06）：见 §0 P6 补账——build ✓、mock/teleai/断网三链路 E2E 全绿、两处 bug 修复（兜底置信度、key 解析）、性能预算内、截图 p6-01~06 在场。**生产期 `/intent` 代理部署方案入 §7 待办池**（dev 代理仅 dev 生效）。
 
 ### P7 · 打磨与发布
 
@@ -313,6 +316,7 @@ Day7  P7(打磨发布)     │
 
 ## §7 待办池（不进本期范围，只记录）
 
+- **P6 遗留：生产期 `/intent` 代理部署**——vite dev 代理仅 dev 生效；dist 静态托管后需同源部署 `intent-proxy.py`（Cloudflare Worker 转发或 Pages Functions），否则线上只能走前端关键词兜底
 - 塞壬/斯库拉海峡等后续岛屿复用本管线（每岛 = 一份 PIPELINE A1 参考表 + 本表副本）
 - EN/日本語 文案化（对话数据已按 §3 契约与渲染分离）
 - 移动端适配、手柄、存档（对齐根 PLAN P1/P2）

@@ -63,6 +63,59 @@ export function createInteractions(scene, state, hooks) {
     pos: spot, mesh: herbs[i],
   }));
 
+  /* ---------- 采集高亮（P6 意图接入：gather 引导的金光圈） ---------- */
+  const ringGeo = new THREE.TorusGeometry(0.55, 0.045, 6, 24);
+  const ringMat = new THREE.MeshBasicMaterial({ color: PALETTE.duskGold, transparent: true, opacity: 0.85 });
+  const rings = [];
+  let highlightUntil = 0;
+
+  function clearHighlight() {
+    for (const r of rings) r.visible = false;
+  }
+
+  function highlightSpots(spots) {
+    clearHighlight();
+    for (const spot of spots) {
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(spot.x, islandHeight(spot.x, spot.z) + 0.06, spot.z);
+      ring.visible = true;
+      scene.add(ring);
+      rings.push(ring);
+    }
+    highlightUntil = performance.now() + 12000;
+  }
+
+  /* E 键采集（与 tryInteract 同款落账） */
+  function gatherAt(p) {
+    if (state.herbsGathered && state.herbsGathered.includes(p.id)) return false;
+    state.herbs = (state.herbs || 0) + 1;
+    state.herbsGathered = state.herbsGathered || [];
+    state.herbsGathered.push(p.id);
+    p.mesh.userData.gathered = true;
+    return true;
+  }
+
+  /* P6 意图接入：gather 动作——就近采集，不足的高亮引导（不瞬移玩家） */
+  function gatherAction(count) {
+    const want = Math.max(1, count || 1);
+    const player = hooks.playerState();
+    const gatheredPoints = points.filter((p) => p.type === 'gather');
+    const remaining = gatheredPoints.filter((p) => !(state.herbsGathered || []).includes(p.id));
+    if (!remaining.length) return { gathered: 0, highlighted: 0 };
+
+    let gathered = 0;
+    for (const p of remaining) {
+      if (gathered >= want) break;
+      const d = Math.hypot(player.x - p.pos.x, player.z - p.pos.z);
+      if (d <= p.r && gatherAt(p)) gathered += 1;
+    }
+    const left = remaining.filter((p) => !(state.herbsGathered || []).includes(p.id));
+    if (gathered < want && left.length) highlightSpots(left.map((p) => p.pos));
+    else clearHighlight();
+    return { gathered, highlighted: left.length };
+  }
+
   /* ---------- DOM 提示条（单例，复用） ---------- */
   const hint = document.createElement('div');
   hint.id = 'interactHint';
@@ -73,8 +126,10 @@ export function createInteractions(scene, state, hooks) {
   document.body.appendChild(hint);
 
   let active = null;
+  let selfTime = 0;   // 高亮脉冲用（与主循环同源的时钟）
 
   function update(dt, playerState) {
+    selfTime += dt;
     /* 玛草丛采集动画：采过的丛下沉渐隐 */
     for (const im of herbs) {
       if (im.userData.gathered && im.userData.sink < 1) {
@@ -82,6 +137,13 @@ export function createInteractions(scene, state, hooks) {
         im.position.y = -im.userData.sink * 0.5;
         im.scale.setScalar(1 - im.userData.sink * 0.55);
       }
+    }
+    /* 采集高亮脉冲（P6） */
+    if (rings.length && performance.now() < highlightUntil) {
+      const pulse = 1 + Math.sin(selfTime * 3.2) * 0.08;
+      for (const r of rings) { r.scale.setScalar(pulse); r.material.opacity = 0.6 + Math.sin(selfTime * 3.2) * 0.25; }
+    } else if (rings.length && performance.now() >= highlightUntil) {
+      clearHighlight();
     }
     /* 最近点检测（对话/阅读优先于采集：同距离时先 NPC） */
     if (hooks.isDialogueOpen()) { active = null; hint.style.display = 'none'; return; }
@@ -105,12 +167,7 @@ export function createInteractions(scene, state, hooks) {
     if (!active || hooks.isDialogueOpen()) return false;
     const p = active;
     if (p.type === 'gather') {
-      if (state.herbsGathered && state.herbsGathered.includes(p.id)) return false;
-      state.herbs = (state.herbs || 0) + 1;
-      state.herbsGathered = state.herbsGathered || [];
-      state.herbsGathered.push(p.id);
-      p.mesh.userData.gathered = true;
-      hooks.toast(`采了一株玛草。（背包：${state.herbs} 株）`);
+      if (gatherAt(p)) hooks.toast(`采了一株玛草。（背包：${state.herbs} 株）`);
       return true;
     }
     if (p.type === 'talk') hooks.openDialogue('circe_root');
@@ -118,5 +175,8 @@ export function createInteractions(scene, state, hooks) {
     return true;
   }
 
-  return { update, tryInteract, points, herbs, stele };
+  return {
+    update, tryInteract, points, herbs, stele, gatherAction, clearHighlight,
+    get highlighted() { return rings.filter((r) => r.visible).length },
+  };
 }

@@ -1,5 +1,6 @@
 // 入口:渲染器 + 相机 + 主循环;世界装配交给 world.js,角色控制 character.js,
 // P5:NPC(interact/dialogue)接入——E 键交互四链路:交谈/采集/阅读/交付。
+// P6:意图接入(intent.js)——对话面板自由输入 → /intent 代理 → 动作映射 + 离线兜底。
 import * as THREE from 'three';
 import { buildWorld } from './world.js';
 import { createCharacterController } from './character.js';
@@ -7,6 +8,7 @@ import { createProps } from './props.js';
 import { createNpc } from './npc.js';
 import { createInteractions } from './interact.js';
 import { createDialogue } from './dialogue.js';
+import { createIntentClient } from './intent.js';
 import { initUI } from './ui.js';
 
 const { showHUD } = initUI();
@@ -47,34 +49,55 @@ const state = {
   salve: 0,
 };
 
-// --- 对话(P5:节点图 UI) ---
+// --- toast 单例(P5/P6 共用) ---
 let toastTimer = null;
-const dialogue = createDialogue(state, {
-  isDialogueOpen: () => dialogue.isOpen(),
-  openDialogue: (id) => dialogue.open(id),
-  toast(msg) {
-    showHUD(msg);
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => showHUD(''), 2400);
-  },
-});
+function toast(msg) {
+  showHUD(msg);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => showHUD(''), 2400);
+}
 
-// --- 交互点(P5:喀耳刻/玛草丛×3/石碑 + E 提示条) ---
-const interactions = createInteractions(scene, state, {
-  isDialogueOpen: () => dialogue.isOpen(),
-  openDialogue: (id) => dialogue.open(id),
-  toast(msg) {
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => showHUD(''), 2400);
-    showHUD(msg);
-  },
-});
+// --- 角色与控制(P4:WASD/手柄移动 + 拖拽相机 + 滚轮缩放) ---
+const character = createCharacterController(scene, camera, renderer.domElement);
 
 // --- NPC(P5:喀耳刻程序化女巫) ---
 const npc = createNpc(scene);
 
-// --- 角色与控制(P4:WASD/手柄移动 + 拖拽相机 + 滚轮缩放) ---
-const character = createCharacterController(scene, camera, renderer.domElement);
+// --- 意图客户端(P6:先声明,对话创建后回填;send 在玩家输入时才用到) ---
+let intent = null;
+
+// --- 对话(P5:节点图 UI + P6 自由输入行) ---
+const dialogue = createDialogue(state, {
+  isDialogueOpen: () => dialogue.isOpen(),
+  openDialogue: (id) => dialogue.open(id),
+  toast,
+  onIntentSend: (text) => (intent ? intent.send(text) : Promise.resolve()),
+});
+
+// --- 交互点(P5:喀耳刻/玛草丛×3/石碑 + E 提示条;P6:gather 高亮) ---
+const interactions = createInteractions(scene, state, {
+  isDialogueOpen: () => dialogue.isOpen(),
+  openDialogue: (id) => dialogue.open(id),
+  toast,
+  playerState: () => character.state,
+});
+
+// --- 意图客户端装配(P6:URL/localStorage 配置,默认 mock) ---
+intent = createIntentClient({
+  state,
+  interactions,
+  hooks: {
+    toast,
+    playerState: () => character.state,
+    faceNpc() {   // talk_to:转向喀耳刻(角色朝向 + 相机退到背后)
+      const s = character.state;
+      const want = Math.atan2(npc.position.x - s.x, npc.position.z - s.z);
+      s.faceYaw = want;
+      s.camYaw = want + Math.PI;
+    },
+  },
+});
+intent.setDialogue(dialogue);
 
 // E 键边沿触发(P5 交互入口;对话打开时由 dialogue 自身 Esc 关闭,按键交给选项按钮)
 window.addEventListener('keydown', (e) => {
@@ -85,7 +108,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 // 调试/测试钩子(P7 性能终审与自动化截图用)
-window.__AEAEA__ = { renderer, scene, camera, character, props, npc, interactions, dialogue, state };
+window.__AEAEA__ = { renderer, scene, camera, character, props, npc, interactions, dialogue, intent, state };
 
 // --- 自适应 ---
 window.addEventListener('resize', () => {
@@ -106,7 +129,7 @@ renderer.setAnimationLoop(() => {
   character.setLocked(dialogue.isOpen());   // P5:对话时锁移动
   world.update(dt, elapsed, character.state);   // 角色状态传给世界：阴影相机随人移动（world.js）
   npc.update(dt, character.state);             // P5:喀耳刻面向玩家
-  interactions.update(dt, character.state);    // P5:最近交互点 + 提示条
+  interactions.update(dt, character.state);    // P5:最近交互点 + 提示条;P6:高亮脉冲
   character.update(dt);
   renderer.render(scene, camera);
 

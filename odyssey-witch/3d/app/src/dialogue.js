@@ -84,6 +84,16 @@ export const DIALOGUE = {
     set: { tabletRead: true },
     next: null,
   },
+  circe_clarify: {  // P6：意图=other/低置信 → 反问，不猜（§11）
+    speaker: '喀耳刻',
+    text: '……说清楚些，外乡人。你要说的是：买药、问路、听预言，还是讨活儿？',
+    choices: [
+      { label: '买药', next: 'circe_buy' },
+      { label: '问路', next: 'circe_ask' },
+      { label: '听预言', next: 'circe_prophecy' },
+      { label: '讨活儿', next: 'circe_job' },
+    ],
+  },
 };
 
 /* 交付选项：herbs>=3 时 circe_root 追加「交付玛草」 */
@@ -121,11 +131,28 @@ export function createDialogue(state, hooks) {
   text.style.cssText = 'min-height:52px;margin-bottom:14px;color:#dfe9f4';
   const choices = document.createElement('div');
   choices.style.cssText = 'display:flex;flex-wrap:wrap;gap:9px';
-  panel.append(head, text, choices);
+
+  /* P6 意图接入：自由输入行（仅喀耳刻节点显示） */
+  const inputRow = document.createElement('div');
+  inputRow.style.cssText = 'display:none;margin-top:14px;gap:8px;' +
+    'border-top:1px solid rgba(232,160,76,.25);padding-top:12px';
+  const input = document.createElement('input');
+  input.id = 'dlgInput';
+  input.placeholder = '对喀耳刻说点什么……（回车发送）';
+  input.style.cssText = 'flex:1;min-width:0;background:rgba(8,14,24,.9);color:#e8eef6;' +
+    'border:1px solid rgba(150,180,215,.35);border-radius:8px;padding:9px 12px;' +
+    'font:14px "Segoe UI",system-ui;outline:none';
+  const sendBtn = document.createElement('button');
+  sendBtn.textContent = '说';
+  sendBtn.style.cssText = 'background:#1c324c;color:#e8eef6;border:1px solid rgba(232,160,76,.5);' +
+    'border-radius:8px;padding:9px 18px;font:14px "Segoe UI",system-ui;cursor:pointer;letter-spacing:2px';
+  inputRow.append(input, sendBtn);
+  panel.append(head, text, choices, inputRow);
   overlay.appendChild(panel);
   document.body.appendChild(overlay);
 
   let open = false, current = null, typing = null;
+  let lastSendAt = 0;   // 防抖 400ms（§4-P6）
 
   function requireOk(node) {
     if (!node.require) return true;
@@ -145,6 +172,11 @@ export function createDialogue(state, hooks) {
     }, 16);
     choices.innerHTML = '';
     const list = current === DIALOGUE.circe_root ? rootChoices(state) : (node.choices || []);
+    /* 输入行只在喀耳刻节点显示（石碑阅读不开口） */
+    inputRow.style.display = node.speaker === '喀耳刻' ? 'flex' : 'none';
+    input.value = '';
+    input.disabled = false;
+    sendBtn.disabled = false;
     if (!list.length) {
       const btn = document.createElement('button');
       btn.textContent = '告辞';
@@ -172,6 +204,42 @@ export function createDialogue(state, hooks) {
       'border-radius:9px;padding:9px 16px;font:14px "Segoe UI",system-ui;cursor:pointer;' +
       'letter-spacing:1px;transition:background .15s';
   }
+
+  /* P6：思索占位（>300ms 显示，完成后重渲染当前节点） */
+  function showThinking(on) {
+    if (typing) { clearInterval(typing); typing = null; }
+    if (on) {
+      text.textContent = '喀耳刻正在思索……';
+      input.disabled = true;
+      sendBtn.disabled = true;
+    } else if (current && overlay.style.display === 'block') {
+      render();
+    }
+  }
+
+  async function submitInput() {
+    const now = performance.now();
+    if (now - lastSendAt < 400) return;   // 防抖 400ms
+    const value = input.value.trim();
+    if (!value) return;
+    lastSendAt = now;
+    input.value = '';
+    /* >300ms 才显示「正在思索」占位（§4-P6 任务5） */
+    const thinkTimer = setTimeout(() => showThinking(true), 300);
+    try {
+      await hooks.onIntentSend(value);
+    } finally {
+      clearTimeout(thinkTimer);
+      showThinking(false);
+    }
+  }
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); submitInput(); }
+    if (e.key === 'Escape') { input.blur(); return; }  // Esc 冒泡给 window 关闭对话
+    e.stopPropagation();   // 其余键不冒泡到全局 E 处理
+  });
+  sendBtn.addEventListener('click', (e) => { e.stopPropagation(); submitInput(); });
 
   function pick(choice) {
     if (choice.action === 'buy_item') {
