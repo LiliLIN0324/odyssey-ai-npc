@@ -16,35 +16,97 @@ export function createNavigation(scene, camera, hooks) {
   group.name = 'navigation';
   scene.add(group);
 
-  // --- 海洋 ---
-  const oceanGeo = new THREE.PlaneGeometry(OCEAN_SIZE, OCEAN_SIZE, 64, 64);
+  // --- 海洋（自定义 ShaderMaterial：菲涅尔 + 深度渐变 + 高光 + 浪花） ---
+  const oceanGeo = new THREE.PlaneGeometry(OCEAN_SIZE, OCEAN_SIZE, 128, 128);
   oceanGeo.rotateX(-Math.PI / 2);
-  const oceanMat = new THREE.MeshStandardMaterial({
-    color: PALETTE.oceanMid, roughness: 0.6, metalness: 0.1,
-    transparent: true, opacity: 0.85,
+
+  const oceanUniforms = {
+    uTime:      { value: 0 },
+    uDeep:      { value: new THREE.Color(PALETTE.oceanDeep) },
+    uMid:       { value: new THREE.Color(PALETTE.oceanMid) },
+    uShore:     { value: new THREE.Color(PALETTE.oceanShore) },
+    uSunDir:    { value: SUN_DIRECTION.clone() },
+    uSunColor:  { value: new THREE.Color(0xfff2d8) },
+    uCamPos:    { value: new THREE.Vector3() },
+  };
+
+  const oceanMat = new THREE.ShaderMaterial({
+    uniforms: oceanUniforms,
+    vertexShader: `
+      uniform float uTime;
+      varying vec3 vWorldPos;
+      varying float vWaveH;
+      void main() {
+        vec3 p = position;
+        // 多频叠加波浪
+        float w1 = sin(p.x * 0.08 + uTime * 1.2) * cos(p.z * 0.06 + uTime * 0.9) * 0.6;
+        float w2 = sin(p.x * 0.15 - uTime * 1.8) * cos(p.z * 0.12 + uTime * 1.3) * 0.3;
+        float w3 = sin((p.x + p.z) * 0.22 + uTime * 2.5) * 0.15;
+        float h = w1 + w2 + w3;
+        p.y += h;
+        vWaveH = h;
+        vWorldPos = (modelMatrix * vec4(p, 1.0)).xyz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uDeep, uMid, uShore, uSunDir, uSunColor;
+      uniform vec3 uCamPos;
+      varying vec3 vWorldPos;
+      varying float vWaveH;
+      void main() {
+        vec3 viewDir = normalize(uCamPos - vWorldPos);
+        vec3 normal = normalize(vec3(
+          -sin(vWorldPos.x * 0.08) * 0.3,
+          1.0,
+          -cos(vWorldPos.z * 0.06) * 0.3
+        ));
+        // 菲涅尔：掠射角更亮
+        float fresnel = pow(1.0 - max(dot(normal, viewDir), 0.0), 3.0);
+        // 深度渐变：波谷深水色，波峰浅水色
+        float depthMix = smoothstep(-0.5, 0.5, vWaveH);
+        vec3 water = mix(uDeep, uMid, 0.6 + depthMix * 0.4);
+        water = mix(water, uShore, smoothstep(0.3, 0.7, vWaveH) * 0.3);
+        // 太阳高光
+        vec3 halfDir = normalize(uSunDir + viewDir);
+        float spec = pow(max(dot(normal, halfDir), 0.0), 64.0);
+        water += uSunColor * spec * 0.8;
+        // 菲涅尔天空反射
+        water = mix(water, vec3(0.7, 0.8, 0.9), fresnel * 0.35);
+        // 浪花：波峰白色泡沫
+        float foam = smoothstep(0.35, 0.55, vWaveH);
+        water = mix(water, vec3(0.9, 0.95, 1.0), foam * 0.4);
+        gl_FragColor = vec4(water, 0.88);
+      }
+    `,
+    transparent: true,
   });
   const ocean = new THREE.Mesh(oceanGeo, oceanMat);
   ocean.receiveShadow = true;
   group.add(ocean);
 
-  // 海面波纹（顶点动画）
-  const oceanPos = oceanGeo.attributes.position;
-  const oceanOrig = new Float32Array(oceanPos.array);
+  // 波浪动画在 vertex shader 内处理，update() 只传 uTime/uCamPos
 
-  // --- 岛屿标记（每个岛一个矮圆柱 + 标签） ---
+  // --- 岛屿标记（沙滩环 + 草地顶 + 标签） ---
   const islandMeshes = [];
-  const ISLAND_SCALE = 3;   // 世界图上的岛比实际场景小
   for (const isl of ISLANDS_3D) {
-    const x = (isl.gx - 27) * 8;   // 网格坐标 → 世界坐标（居中）
+    const x = (isl.gx - 27) * 8;
     const z = (isl.gy - 12) * 8;
     const r = 4 + Math.random() * 2;
-    const geo = new THREE.CylinderGeometry(r, r * 1.2, 2.5, 12);
-    const mat = new THREE.MeshStandardMaterial({
-      color: isl.open ? PALETTE.grassMain : 0x4a5a6a,
-      roughness: 0.8,
+    // 沙滩环（矮锥体，浅色）
+    const sandGeo = new THREE.CylinderGeometry(r * 1.15, r * 1.3, 1.0, 16);
+    const sandMat = new THREE.MeshStandardMaterial({ color: PALETTE.cliffLight, roughness: 0.9 });
+    const sand = new THREE.Mesh(sandGeo, sandMat);
+    sand.position.set(x, 0.4, z);
+    sand.receiveShadow = true;
+    group.add(sand);
+    // 草地顶（矮圆柱，绿色）
+    const grassGeo = new THREE.CylinderGeometry(r * 0.85, r * 1.0, 1.8, 12);
+    const grassMat = new THREE.MeshStandardMaterial({
+      color: isl.open ? PALETTE.grassMain : 0x4a5a6a, roughness: 0.8,
     });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(x, 1.2, z);
+    const mesh = new THREE.Mesh(grassGeo, grassMat);
+    mesh.position.set(x, 1.5, z);
     mesh.castShadow = true;
     mesh.userData = { island: isl, baseX: x, baseZ: z };
     group.add(mesh);
@@ -107,7 +169,7 @@ export function createNavigation(scene, camera, hooks) {
   group.add(boatGroup);
 
   // --- 光照 ---
-  const sunLight = new THREE.DirectionalLight(0xfff2d8, 1.2);
+  const sunLight = new THREE.DirectionalLight(0xfff2d8, 1.4);
   sunLight.position.set(-30, 40, 30);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(1024, 1024);
@@ -118,6 +180,12 @@ export function createNavigation(scene, camera, hooks) {
   group.add(sunLight);
   const ambLight = new THREE.AmbientLight(0x8090a0, 0.5);
   group.add(ambLight);
+  // 半球光：天空蓝 → 地面沙色，模拟环境散射
+  const hemiLight = new THREE.HemisphereLight(0x9fc4e0, 0xc4a878, 0.6);
+  group.add(hemiLight);
+
+  // --- 雾效（远处海面渐隐到天蓝） ---
+  scene.fog = new THREE.Fog(0x9fc4e0, 80, 200);
 
   // --- 状态 ---
   const boat = {
@@ -193,14 +261,9 @@ export function createNavigation(scene, camera, hooks) {
     // 帆随风摆
     sail.rotation.y = windDir - boat.yaw + Math.sin(elapsed * 2) * 0.1;
 
-    // 海面波纹
-    for (let i = 0; i < oceanPos.count; i++) {
-      const ox = oceanOrig[i * 3];
-      const oz = oceanOrig[i * 3 + 2];
-      oceanPos.setY(i, Math.sin((ox + boat.x) * 0.05 + elapsed * 1.5) * 0.3 +
-                      Math.cos((oz + boat.z) * 0.05 + elapsed * 1.2) * 0.2);
-    }
-    oceanPos.needsUpdate = true;
+    // 海面 shader uniform 更新（波浪/高光/相机位置）
+    oceanUniforms.uTime.value = elapsed;
+    oceanUniforms.uCamPos.value.copy(camera.position);
 
     // 岛屿碰撞
     checkIslandProximity();
