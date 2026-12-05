@@ -11,8 +11,9 @@ import { initUI } from './ui.js';
 import { createPostFX } from './postfx.js';
 import { initAudio, setSceneAudio, updateAudio, toggleMute, isMuted } from './audio.js';
 import { SCENE_BUILDERS, SCENE_NPC_BUILDERS, SCENE_INFO, setActiveTerrain } from './scenes.js';
+import * as SYS from './systems.js';
 
-const { showHUD } = initUI();
+const { showHUD, showToast, showHint, renderWorldMap } = initUI();
 
 // --- 渲染器 ---
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -65,18 +66,33 @@ const state = {
   metCalypso: false,  // 第五章:见过卡吕普索
   metNausicaa: false, // 第六章:见过瑙西亚娅
   leftOgygia: false,  // 第五章:离岛
-  troyPlan: null, troyStage: 0, troyGuardsDown: 0, troyBurned: false, troyMercy: false, troyDone: false,
-  lotusTasted: false, lotusRefused: false, lotusDragged: false,
-  cyclopsHeard: false, cyclopsName: null,
-  telepylosMet: false, ropeTaken: false,
+  // ===== 系统扩展(从 2D 版移植) =====
+  hp: 100, maxHp: 100,
+  xp: 0, level: 1,
+  affinity: 10,
+  clock: 540,         // 游戏内分钟(9:00)
+  hunger: 80, thirst: 80,
+  backpack: { '淡水': 2, '面包': 1, '铜矛': 1 },
+  equipped: null,
+  quests: {},
+  memory: [],
+  achiv: [],
+  decisions: {},
+  fleet: 0, crew: 0,
+  legs: {}, trail: [],
+  rumors: [],
+  windFreed: [false, false, false, false],
+  dayPhase: 'day',
+  seaEncCount: 0, seaEncDone: {},
 };
+SYS.extendState(state);   // 补全所有缺失字段默认值
 
 // --- toast 单例(P5/P6 共用) ---
 let toastTimer = null;
 function toast(msg) {
-  showHUD(msg);
+  showToast(msg);
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => showHUD(''), 2400);
+  toastTimer = setTimeout(() => showToast(''), 2800);
 }
 
 // --- 角色与控制(P4:WASD/手柄移动 + 拖拽相机 + 滚轮缩放) ---
@@ -231,7 +247,58 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'm' || e.key === 'M') {   // P7:静音开关
     toast(toggleMute() ? '🔇 已静音（M 恢复）' : '🔊 声音已开（M 静音）');
   }
+  // ===== 系统快捷键 =====
+  if (e.key === 'b' || e.key === 'B') { togglePanel('backpack'); }
+  if (e.key === 'q' || e.key === 'Q') { togglePanel('quest'); }
+  if (e.key === 'n' || e.key === 'N') { togglePanel('worldmap'); }
+  if (e.key === 'F5') { e.preventDefault(); saveGame(state); toast('航程已存档。'); }
 });
+
+// --- 面板开关(背包/任务/海图) ---
+const panels = {};
+function togglePanel(name) {
+  if (name === 'worldmap') {
+    const el = document.getElementById('worldmapPanel');
+    const open = el.style.display === 'flex';
+    el.style.display = open ? 'none' : 'flex';
+    if (!open) renderWorldMap(state, currentScene?.name);
+    return;
+  }
+  const el = document.getElementById(name + 'Panel');
+  if (!el) return;
+  panels[name] = !panels[name];
+  el.style.display = panels[name] ? 'flex' : 'none';
+  if (panels[name]) renderPanel(name);
+}
+
+function renderPanel(name) {
+  if (name === 'backpack') {
+    const list = document.getElementById('backpackList');
+    if (!list) return;
+    list.innerHTML = '';
+    for (const [item, n] of Object.entries(state.backpack || {})) {
+      const row = document.createElement('div');
+      row.className = 'panel-row';
+      row.innerHTML = `<span>${item}</span><b>×${n}</b>`;
+      list.appendChild(row);
+    }
+    const eq = document.getElementById('equippedSlot');
+    if (eq) eq.textContent = state.equipped || '无';
+  }
+  if (name === 'quest') {
+    const list = document.getElementById('questList');
+    if (!list) return;
+    list.innerHTML = '';
+    const quests = Object.values(state.quests || {});
+    if (!quests.length) { list.innerHTML = '<div class="panel-empty">还没有接取的任务——去和 NPC 交谈。</div>'; return; }
+    for (const q of quests) {
+      const row = document.createElement('div');
+      row.className = 'panel-row' + (q.done ? ' done' : '');
+      row.innerHTML = `<span>${q.name}</span><b>${q.have}/${q.need}${q.done ? ' ✓' : ''}</b>`;
+      list.appendChild(row);
+    }
+  }
+}
 
 /* P7:音频在首次用户手势后启动(浏览器自动播放策略);HUD 提示 */
 window.addEventListener('pointerdown', () => { initAudio(); }, { once: true });
@@ -239,11 +306,14 @@ window.addEventListener('pointerdown', () => { initAudio(); }, { once: true });
 // 调试/测试钩子(P7 性能终审与自动化截图用)
 window.__AEAEA__ = {
   renderer, scene, camera, character, props, dialogue, intent, state,
-  travel,
+  travel, toast, showToast, showHint, togglePanel, renderPanel,
+  saveGame: () => { SYS.saveGame(state); toast('航程已存档。'); },
+  loadGame: () => { const p = SYS.loadGame(); if (p) { Object.assign(state, p.state); toast('存档已读取。'); } else toast('没有找到存档。'); },
   get sceneName() { return currentScene ? currentScene.name : null; },
 };
 
 // --- 自适应 ---
+let autoSaveAccum = 0;
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
@@ -270,13 +340,22 @@ renderer.setAnimationLoop(() => {
   character.update(dt);
   postfx.render(elapsed);   // P7:后处理(vignette+胶片颗粒)
 
+  // ===== 系统 tick =====
+  SYS.tickClock(state, dt);          // 昼夜时钟
+  if (state.hunger > 0) state.hunger = Math.max(0, state.hunger - dt * 0.3);   // 饥饿衰减
+  if (state.thirst > 0) state.thirst = Math.max(0, state.thirst - dt * 0.4);   // 口渴衰减
+  // 自动存档(每 30 秒)
+  autoSaveAccum += dt;
+  if (autoSaveAccum >= 30) { autoSaveAccum = 0; SYS.saveGame(state); }
+
+  // 调试 HUD
   frames += 1;
   acc += dt;
   if (acc >= 0.5) {
-    const r = postfx.sceneStats;   // P7:场景统计（postfx 双 pass，直接读 renderer.info 会拿到 quad 的）
+    const r = postfx.sceneStats;
     const s = character.state;
     showHUD(`fps ${Math.round(frames / acc)} | tris ${(r.triangles / 1000).toFixed(1)}k | calls ${r.calls}\n` +
-      `x ${s.x.toFixed(1)} z ${s.z.toFixed(1)} | WASD 移动 · Shift 奔跑 · E 交互 · 拖拽旋转` +
+      `x ${s.x.toFixed(1)} z ${s.z.toFixed(1)} | WASD 移动 · Shift 奔跑 · E 交互 · B 背包 · Q 任务 · N 海图 · F5 存档` +
       (currentScene ? ` · ${SCENE_INFO[currentScene.name].title}` : ''));
     frames = 0;
     acc = 0;

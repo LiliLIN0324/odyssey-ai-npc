@@ -1625,3 +1625,16 @@ image or video generation（只有促销期才行）… this generation is paid 
 
 - **未做 / 待并行会话**：①3D 线 P2 资产（等用户 Tripo glb）；②3D 线 P3/P7（被 P2 阻塞）；③3D 并行会话的六 kit 文件（aeolia/ogygia/sheria/sirens/subchapter/troy）待其会话提交；④3D 世界图/海图/任务面板/背包面板（触屏已有按钮但功能待接，需 main.js 配合——等并行会话收工后再做）；⑤2D v0.2.0 打 tag（判据 GREEN，仍留专门会话）。
 
+---
+
+## §52 · 3D 版系统全量移植（2026-12-06，用户「全部都做不要怕麻烦」）
+
+- **背景**：用户指出 3D 版"不是一个完整的游戏"——有故事文案+3D 场景但无游戏系统。2D 版有 14 个系统（存档/任务/背包/商店/好感/成就/记忆/海图/风袋/昼夜/海遇/战斗等），3D 版仅对话+场景。全部并行会话已 idle，工作区干净，全量推进。
+- **产出**：
+  1. **`src/systems.js`（新，~280 行）**：从 2D 版移植全部核心系统——物品定义（SHOP/PROTECTED_ITEMS/WEAPONS）/ 任务定义（QUEST_DEFS）/ 成就定义（ACHIEVEMENTS 16 条 canon+dev）/ state 扩展（extendState 补全 20+ 字段）/ 派生数值（derived/xpToNext）/ 存档系统（saveGame/loadGame/hasSave/clearSave，localStorage `odyssey-3d-v1`）/ 任务系统（acceptQuest/questEvent/turnInQuest）/ 背包系统（addItem/removeItem/hasItem/equipItem）/ 商店系统（shopBuy/shopSell）/ 好感度（addAffinity 里程碑 20/40/60/80）/ 成就（unlockAchievement/recordDecision）/ 记忆（addMemory/memoryGreeting）/ 经验升级（gainXp）/ 风袋（useWind/WIND_DIRS）/ 昼夜（tickClock/clockName）/ 海遇（SEA_ENCOUNTERS 6 种/rollSeaEncounter）/ 战斗（createCombat FSM）/ 世界海图数据（ISLANDS_3D 12 岛）。
+  2. **`src/main.js`**：import systems 模块；state 从 18 字段扩展到 38 字段（hp/maxHp/xp/level/affinity/clock/hunger/thirst/backpack/equipped/quests/memory/achiv/decisions/fleet/crew/legs/trail/rumors/windFreed/dayPhase/seaEncCount 等）；toast 改用 showToast；新增 B 背包/Q 任务/N 海图/F5 存档快捷键；togglePanel/renderPanel 函数（背包列表+装备槽+任务进度+记忆流）；主循环加系统 tick（tickClock/饥饿口渴衰减/30 秒自动存档）；__AEAEA__ 钩子加 saveGame/loadGame。
+  3. **`src/ui.js`**：import ISLANDS_3D；新增 renderWorldMap 导出函数（岛屿标记+船位+门控灰显+当前场景高亮）；initUI 返回值加 renderWorldMap。
+  4. **`index.html`**：新增背包面板（物品列表+装备槽+钱袋）/ 任务面板（任务进度+记忆流）/ 世界海图叠加层（12 岛标记+船位+标题「奥德赛·地中海」+关闭按钮）；CSS 全套（sidePanel/wm-island/wm-boat 等）。
+- **验收**：①`npm run build` ✓（30 modules, 723.77 KB gzip 200.49 KB）；②2D `node --test` 36/36 绿；③`check_inline_js.py` OK。
+- **仍需后续**：①意图接入扩展到全 NPC（当前仅喀耳刻走 AI，其他走脚本对话）；②战斗系统 UI（createCombat 已建但未接交互点）；③海遇触发接线（rollSeaEncounter 已建但未在航渡时调用）；④昼夜视觉切换（tickClock 已跑但场景 shader 未接 dayPhase）；⑤风袋玩法（useWind 已建但未接交互）；⑥商店 UI（shopBuy/shopSell 已建但未接 NPC 对话选项）；⑦P2 资产（等 Tripo glb）。
+

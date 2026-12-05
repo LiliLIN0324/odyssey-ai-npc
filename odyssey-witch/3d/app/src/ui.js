@@ -1,5 +1,7 @@
-// UI 层:加载页过渡 + 调试 HUD + 游戏 HUD 顶栏 + 触屏控制 + 设置面板 + Toast + 交互提示
+// UI 层:加载页过渡 + 调试 HUD + 游戏 HUD 顶栏 + 触屏控制 + 设置面板 + Toast + 交互提示 + 世界海图
 // 对齐 2D 版信息架构：状态 pill / 设置下拉 / 触屏摇杆 / 正式 toast 取代调试文字
+
+import { ISLANDS_3D } from './systems.js';
 
 export function initUI() {
   const overlay = document.getElementById('loading');
@@ -177,5 +179,41 @@ export function initUI() {
     }
   }
 
-  return { showHUD: showHUD2, showToast, showHint, updateGameHud };
+  return { showHUD: showHUD2, showToast, showHint, updateGameHud, renderWorldMap };
+}
+
+/* 世界海图渲染：在 worldmapPanel 内画岛屿标记 + 船位 */
+export function renderWorldMap(state, currentScene) {
+  const panel = document.getElementById('worldmapPanel');
+  if (!panel) return;
+  const inner = document.getElementById('wmInner');
+  if (!inner) return;
+  // 清除旧标记
+  inner.querySelectorAll('.wm-island, .wm-boat').forEach(el => el.remove());
+
+  const COLS = 55, ROWS = 25;   // 网格范围
+  for (const isl of ISLANDS_3D) {
+    const el = document.createElement('div');
+    el.className = 'wm-island';
+    if (isl.id === currentScene) el.classList.add('current');
+    // 门控：未解锁的岛灰显
+    const open = isl.open || (isl.id === currentScene);
+    if (!open) el.classList.add('locked');
+    el.style.left = ((isl.gx + 0.5) / COLS * 100) + '%';
+    el.style.top = ((isl.gy + 0.5) / ROWS * 100) + '%';
+    el.textContent = isl.name;
+    inner.appendChild(el);
+  }
+  // 船位标记（放在当前场景岛旁）
+  const boat = document.createElement('div');
+  boat.className = 'wm-boat';
+  boat.textContent = '⛵';
+  if (currentScene) {
+    const isl = ISLANDS_3D.find(i => i.id === currentScene);
+    if (isl) {
+      boat.style.left = ((isl.gx + 1.5) / COLS * 100) + '%';
+      boat.style.top = ((isl.gy + 0.5) / ROWS * 100) + '%';
+    }
+  }
+  inner.appendChild(boat);
 }

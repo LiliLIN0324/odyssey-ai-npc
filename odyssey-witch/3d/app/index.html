@@ -165,6 +165,74 @@
     }
     #interactHint.show { opacity: 1; }
     #interactHint b { color: #e8a84a; }
+
+    /* ===== 侧面板(背包/任务/海图) ===== */
+    .sidePanel {
+      position: fixed; top: 0; right: 0; bottom: 0; z-index: 8;
+      width: 320px; display: none; flex-direction: column;
+      background: rgba(8,16,28,.94); border-left: 1px solid rgba(150,180,215,.3);
+      box-shadow: -8px 0 32px rgba(0,0,0,.4);
+      font-family: "Segoe UI", system-ui, sans-serif;
+      padding: 16px; overflow-y: auto;
+    }
+    .sidePanel h3 {
+      font-size: 16px; letter-spacing: 4px; color: #e8a84a;
+      margin-bottom: 14px; padding-bottom: 10px;
+      border-bottom: 1px solid rgba(232,168,74,.2);
+    }
+    .panel-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 10px; margin-bottom: 4px; border-radius: 8px;
+      background: rgba(28,50,76,.4); font-size: 13px; color: #dfe9f4;
+    }
+    .panel-row.done { opacity: .5; text-decoration: line-through; }
+    .panel-row b { color: #e8a84a; }
+    .panel-empty { color: #6a7a8a; font-size: 13px; text-align: center; padding: 20px; }
+    .panel-section { margin-top: 16px; }
+    .panel-section h4 { font-size: 12px; letter-spacing: 2px; color: #9fb2c8; margin-bottom: 8px; }
+    #equippedSlot { font-size: 13px; color: #dfe9f4; padding: 6px 10px; background: rgba(28,50,76,.4); border-radius: 8px; }
+    .panel-close {
+      position: absolute; top: 12px; right: 14px; width: 28px; height: 28px;
+      border-radius: 8px; background: rgba(28,50,76,.6); border: 1px solid rgba(150,180,215,.3);
+      color: #e8eef6; font-size: 16px; cursor: pointer;
+    }
+    .panel-close:hover { background: rgba(232,168,74,.2); }
+
+    /* ===== 世界海图叠加层 ===== */
+    #worldmapPanel {
+      position: fixed; inset: 0; z-index: 20; display: none;
+      align-items: center; justify-content: center;
+      background: rgba(4,10,16,.82);
+    }
+    #worldmapPanel .wm-inner {
+      width: min(680px, 90vw); aspect-ratio: 46/22;
+      background: rgba(238,224,196,.96); border: 2px solid rgba(122,90,42,.5);
+      border-radius: 12px; position: relative; overflow: hidden;
+      box-shadow: 0 12px 48px rgba(0,0,0,.5);
+    }
+    #worldmapPanel .wm-title {
+      position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+      font: 600 18px "Segoe UI",serif; letter-spacing: 6px; color: #5b4326;
+    }
+    #worldmapPanel .wm-close {
+      position: absolute; top: 10px; right: 14px; z-index: 5;
+      padding: 4px 12px; border-radius: 8px; cursor: pointer;
+      background: rgba(28,50,76,.8); color: #e8eef6; border: 1px solid rgba(150,180,215,.3);
+      font-size: 12px;
+    }
+    .wm-island {
+      position: absolute; transform: translate(-50%,-50%);
+      font-size: 11px; color: #3a2a1a; text-align: center;
+      cursor: pointer; padding: 2px 6px; border-radius: 6px;
+      transition: background .15s;
+    }
+    .wm-island:hover { background: rgba(232,168,74,.25); }
+    .wm-island.locked { color: rgba(58,42,26,.35); }
+    .wm-island.current { background: rgba(232,168,74,.3); font-weight: 600; }
+    .wm-boat {
+      position: absolute; transform: translate(-50%,-50%);
+      font-size: 16px; transition: left .5s, top .5s;
+    }
   </style>
 </head>
 <body>
@@ -211,6 +279,43 @@
 
   <!-- 交互提示 -->
   <div id="interactHint"></div>
+
+  <!-- 背包面板 -->
+  <div id="backpackPanel" class="sidePanel">
+    <button class="panel-close" onclick="document.getElementById('backpackPanel').style.display='none'">✕</button>
+    <h3>背 包</h3>
+    <div class="panel-section">
+      <h4>装备</h4>
+      <div id="equippedSlot">无</div>
+    </div>
+    <div class="panel-section">
+      <h4>物品</h4>
+      <div id="backpackList"></div>
+    </div>
+    <div class="panel-section">
+      <h4>钱袋</h4>
+      <div class="panel-row"><span>德拉克马</span><b id="bpCoins">5</b></div>
+    </div>
+  </div>
+
+  <!-- 任务面板 -->
+  <div id="questPanel" class="sidePanel">
+    <button class="panel-close" onclick="document.getElementById('questPanel').style.display='none'">✕</button>
+    <h3>任 务</h3>
+    <div id="questList"></div>
+    <div class="panel-section">
+      <h4>记忆</h4>
+      <div id="memoryList" style="font-size:12px;color:#9fb2c8;max-height:200px;overflow-y:auto"></div>
+    </div>
+  </div>
+
+  <!-- 世界海图 -->
+  <div id="worldmapPanel">
+    <div class="wm-inner" id="wmInner">
+      <div class="wm-title">奥 德 赛 · 地 中 海</div>
+      <button class="wm-close" onclick="document.getElementById('worldmapPanel').style.display='none'">✕ 关闭(N)</button>
+    </div>
+  </div>
 
   <script type="module" src="/src/main.js"></script>
 </body>
