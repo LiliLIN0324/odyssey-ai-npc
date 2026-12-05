@@ -478,7 +478,7 @@ function addMsg(role,text,chips,instant,memo,isFb){
   msgs.scrollTop=1e9;
   /* 打字机（视觉反馈；回放历史/用户消息直接全量）——animate：可中断、时长受控 */
   if (instant || role==="user" || text.length<=2){ bb.textContent=text; return; }
-  const step = Math.max(2, Math.ceil(text.length/46));   /* 总时长约 46 帧（~0.75s）封顶 */
+  const step = Math.max(2, Math.ceil(text.length/tune("typeChars")));   /* 总时长约 N 帧（~0.75s）封顶 */
   let i=0;
   const tw=setInterval(()=>{
     i+=step;

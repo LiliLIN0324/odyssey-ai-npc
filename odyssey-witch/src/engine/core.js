@@ -11,14 +11,14 @@ function hTile(cx,cy){ return (cx<0||cy<0||cx>=ACOLS||cy>=AROWS)?"~":HADES[cy][c
 // --- npcAmbientTick (moved from main script, was main+366-404) ---
 function npcAmbientTick(dt){
   ambTimer += dt;
-  if (ambTimer < 1.2) return;                /* 决策步 1.2s 一次，非每帧 */
+  if (ambTimer < tune("ambientStep")) return;                /* 决策步一次，非每帧 */
   ambTimer = 0;
   if (dlgOpen||titleOn||chapterOn||mapOpen||scene==="world"||(scene==="telepylos"&&FD.on)){ ambActive=null; return; }
   const npc = scene==="aia"?"witch":scene==="hades"?"seer":scene==="aeolia"?"aeolus":scene==="strait"?"siren":scene==="sun"?"cattle":scene==="ogggia"?"calypso":scene==="scheria"?"nausicaa":scene==="ismaros"?"rebuilder":scene==="lotus"?"lotusman":scene==="cyclops"?"polyphemus":scene==="troy"?"epeius":scene==="ithaca"?ithacaAmbientNpc():null;
   if (!npc){ ambActive=null; return; }
   const anchor = ambientAnchor(npc);
   if (!anchor){ ambActive=null; return; }
-  if (Math.hypot(aiaPlayer.x-anchor.x, aiaPlayer.y-anchor.y) > 180){ ambActive=null; return; }
+  if (Math.hypot(aiaPlayer.x-anchor.x, aiaPlayer.y-anchor.y) > tune("ambientRange")){ ambActive=null; return; }
   const now = performance.now();
   if (ambActive && now < ambUntil) return;   /* 正在说的这句先说完 */
   if (ambActive){ ambActive=null; return; }  /* 说完停一轮，避免无缝接龙 */
@@ -28,7 +28,7 @@ function npcAmbientTick(dt){
      正确口径：没有冷却记录＝从未说过＝立刻可用；说过一次才等 90s。 */
   const cands = (AMBIENT[npc]||[]).filter(a => {
     const cd = ambientCooldown[npc+"."+a.id];
-    return (cd === undefined || now - cd > 90000) && a.cond();
+    return (cd === undefined || now - cd > tune("ambientCD")*1000) && a.cond();
   });
   /* 传闻口：海路听来的名声事件纳入环境台词候选（未听过优先；全听过则不抢话） */
   const rumor = rumorNextFor(npc);
@@ -179,7 +179,8 @@ function tickMove(dt){
   /* 海图玩法：航路姿态（沿岸 0.94 / 外海 1.0 / 迷雾 1.14）× 洋流（顺 1.18 / 逆 0.88） */
   const routeMul = scene==="world" ? (typeof seaRouteSpeed==="function" ? seaRouteSpeed() : 1) : 1;
   const curMul = scene==="world" ? (typeof currentFactor==="function" ? currentFactor(dx,dy) : 1) : 1;
-  const sp = (scene==="aia"?150:scene==="hades"?120:scene==="aeolia"?130:scene==="strait"?135:scene==="sun"?140:scene==="ogggia"?125:scene==="scheria"?150:scene==="ithaca"?140:PROLOGUE_SITES[scene]?135:tail?Math.round(130*routeMul*curMul):Math.round(62*windFactor()*routeMul*curMul))*dt;   /* 批次 H9：世界尺寸翻倍后航速校准 110→62（横渡全海 ~30s），顺风 230→130；风袋快旅同样吃航路/洋流 */
+  const ws = tune("walkSpeed");
+  const sp = (scene==="aia"?150*ws:scene==="hades"?120*ws:scene==="aeolia"?130*ws:scene==="strait"?135*ws:scene==="sun"?140*ws:scene==="ogggia"?125*ws:scene==="scheria"?150*ws:scene==="ithaca"?140*ws:PROLOGUE_SITES[scene]?135*ws:tail?Math.round(130*routeMul*curMul):Math.round(tune("sailSpeed")*windFactor()*routeMul*curMul))*dt;   /* 批次 H9：世界尺寸翻倍后航速校准 110→62（横渡全海 ~30s），顺风 230→130；风袋快旅同样吃航路/洋流 */
   const mover = scene==="aia" ? tryMoveAia : scene==="hades" ? tryMoveHades : scene==="aeolia" ? tryMoveAeolia : scene==="strait" ? tryMoveStrait : scene==="sun" ? tryMoveSun : scene==="ogggia" ? tryMoveOggia : scene==="scheria" ? tryMoveScheria : scene==="ithaca" ? tryMoveIthaca : PROLOGUE_SITES[scene] ? tryMovePrologue : tryMoveWorld;
   p.vx = dx*sp/dt; p.vy = dy*sp/dt;   /* 实际速度（px/s），相机前瞻用 */
   /* 碰撞顺滑（游戏手感批）：先按原方向轴分离移动；全被挡时自动尝试 45° 绕行——
@@ -485,7 +486,7 @@ function boatMapPos(){
 function loop(t){
   const et=(t-T0)/1000;
   /* 输入缓冲（input-systems）：交互预按 0.12s 内，走进可交互范围即触发 */
-  if (eBufAt && performance.now()-eBufAt < 120 && !dlgOpen && !mapOpen && !titleOn && !chapterOn){
+  if (eBufAt && performance.now()-eBufAt < tune("eBuffer") && !dlgOpen && !mapOpen && !titleOn && !chapterOn){
     const near = scene==="world" ? islandNear() : aiaNear();
     if (near){ eBufAt = 0; interact(); }
   }

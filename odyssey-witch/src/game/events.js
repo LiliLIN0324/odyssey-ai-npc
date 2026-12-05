@@ -590,7 +590,7 @@ function islandNear(){
   for (const is of ISLANDS){
     const cx = is.gx*WTS+WTS/2, cy = is.gy*WTS+WTS/2;
     const d = Math.hypot(boat.x-cx, boat.y-cy);
-    if (d < 180 && d < bd){ bd=d; best=is; }   /* 批次 H9：180px=WTS40 下的 4.5 瓦（与旧 90px@WTS20 同瓦距） */
+    if (d < tune("landRadius") && d < bd){ bd=d; best=is; }   /* 批次 H9：180px=WTS40 下的 4.5 瓦（与旧 90px@WTS20 同瓦距） */
   }
   return best;
 }
@@ -611,7 +611,7 @@ function aiaNear(){
   else { spots = ASPOTS.slice(); const bs = boarSpot(); if (bs) spots.push(bs); }
   for (const s of spots){
     const d = Math.hypot(aiaPlayer.x-s.x, aiaPlayer.y-s.y);
-    if (d < s.r && d < bd){ bd=d; best=s; }
+    if (d < s.r*tune("spotMul") && d < bd){ bd=d; best=s; }
   }
   return best;
 }

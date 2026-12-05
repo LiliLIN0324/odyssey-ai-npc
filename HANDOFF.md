@@ -1591,3 +1591,12 @@ image or video generation（只有促销期才行）… this generation is paid 
   接真贴图属于**渲染层改造**而非「补素材」，不在本批范围
 
 
+
+## §50 · 手感调参台（2D 线，2026-12-06，用户点名抄 RJ Corwin 分工法）
+
+- **背景**：用户分享 RJ Corwin（SeaCat）做法——agent 做功能时把手感参数做成游戏内滑块，人边玩边调，导出值回灌 agent。本仓库落地为「手感调参台」。
+- **产出**：`src/engine/tuning.js`（新）：18 个手感参数滑块（世界航速/岛内步速/靠岸半径/交互点半径/E 缓冲/相机死区 X·Y/相机前瞻/屏震幅度/屏震衰减/轻中重三档反馈·屏震量+冻帧/NPC 开口决策步/搭话距离/台词冷却/打字机速度），T 键开关、Esc 关闭，拖动即时生效，覆盖值存 localStorage（`odyssey-tuning-v1`）。
+- **接线**：`core.js`（tickMove 读 sailSpeed/walkSpeed、loop 读 eBuffer、npcAmbientTick 读 ambientStep/ambientRange/ambientCD）、`events.js`（islandNear 读 landRadius、aiaNear 读 spotMul）、`quests.js`（camTick 读 camDeadX/Y/camLookMax/traumaDecay、camOffset 读 shakeAmp、feedback 读 fb*）、`handler.js`（打字机读 typeChars）；两个 index.html（根 + dist 镜像）加 vendor/qrcode.js 与 tuning.js?v=1 引用 + T 键。
+- **导出**：面板「生成导出码」→ QR（vendor/qrcode.js，qrcode-generator）→ 截图发 agent；「复制 JSON」备用。导出载荷含全部当前生效值。
+- **验证**：node --check 五文件全绿；实机（8877 隔离源）面板 19 行渲染、拖 sailSpeed 101→tune 102、localStorage 落盘、QR 截图 jsQR 程序化解码与拖动值一致、Esc 关闭；0 console error。
+- **固化流程**：用户导出值发回后，agent 把对应默认值改掉并删覆盖，调参台可随代码删掉。

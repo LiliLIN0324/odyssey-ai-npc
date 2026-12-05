@@ -249,14 +249,14 @@ function camTick(dt){
   if (follow && !panorama){
     const vw = VIEW_W/cam.tz, vh = VIEW_H/cam.tz;
     /* 死区（camera-systems）：焦点只在玩家出矩形时才被推着走 */
-    const DZX = 42, DZY = 26;
+    const DZX = tune("camDeadX"), DZY = tune("camDeadY");
     if (aiaPlayer.x > cam.fx + DZX) cam.fx = aiaPlayer.x - DZX;
     if (aiaPlayer.x < cam.fx - DZX) cam.fx = aiaPlayer.x + DZX;
     if (aiaPlayer.y > cam.fy + DZY) cam.fy = aiaPlayer.y - DZY;
     if (aiaPlayer.y < cam.fy - DZY) cam.fy = aiaPlayer.y + DZY;
     /* 前瞻：朝移动方向提前看，幅度随速度缓入缓出（防甩头） */
     const spd = Math.hypot(aiaPlayer.vx||0, aiaPlayer.vy||0);
-    cam.look += (Math.min(spd*0.38, 64) - cam.look) * Math.min(1, dt*4);
+    cam.look += (Math.min(spd*0.38, tune("camLookMax")) - cam.look) * Math.min(1, dt*4);
     const lx = spd>1 ? (aiaPlayer.vx/spd)*cam.look : 0;
     const ly = spd>1 ? (aiaPlayer.vy/spd)*cam.look : 0;
     /* 中心锚点钳制：cam ∈ [vw/2, b-vw/2]；场景比视口小则整景居中 */
@@ -274,20 +274,21 @@ function camTick(dt){
   const k = 1 - Math.pow(0.002, dt);
   cam.x += (cam.tx-cam.x)*k; cam.y += (cam.ty-cam.y)*k;
   cam.zoom += (cam.tz-cam.zoom)*Math.min(1, dt*3);
-  cam.trauma = Math.max(0, cam.trauma - 1.35*dt);
+  cam.trauma = Math.max(0, cam.trauma - tune("traumaDecay")*dt);
   cam.t += dt*30;
 }
 function camOffset(){
   const s = cam.trauma*cam.trauma;               /* 二次方：小震轻、大震狠 */
-  return [12*s*Math.sin(cam.t*1.7), 8*s*Math.sin(cam.t*2.3), 0.09*s*Math.sin(cam.t*1.1)];
+  const amp = tune("shakeAmp");
+  return [12*s*amp*Math.sin(cam.t*1.7), 8*s*amp*Math.sin(cam.t*2.3), 0.09*s*amp*Math.sin(cam.t*1.1)];
 }
 function addTrauma(a){ cam.trauma = Math.min(1, cam.trauma + a); }
 function hitStop(ms){ hitStopUntil = performance.now() + ms; }
 /* 反馈分层（game-feel：重要性分档，全游戏一致的 juice 预设） */
 function feedback(tier){
-  if (tier==="small") addTrauma(0.15);
-  else if (tier==="medium"){ addTrauma(0.40); hitStop(55); }
-  else { addTrauma(0.80); hitStop(110); }
+  if (tier==="small") addTrauma(tune("fbSmall"));
+  else if (tier==="medium"){ addTrauma(tune("fbMedium")); hitStop(tune("fbMediumMs")); }
+  else { addTrauma(tune("fbLarge")); hitStop(tune("fbLargeMs")); }
 }
 /* 世界坐标 → 屏幕（百分比），DOM 提示/气泡定位共用 */
 function w2s(wx, wy){

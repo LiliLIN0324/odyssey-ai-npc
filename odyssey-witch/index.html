@@ -837,6 +837,8 @@
   <script src="src/data/quests.js"></script>
   <script src="src/data/personas.js"></script>
   <script src="src/data/npcs.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script src="src/engine/tuning.js?v=1"></script>
 
   <script src="src/engine/core.js"></script>
 
@@ -941,6 +943,7 @@ addEventListener("keydown", e=>{
   const k = e.key.toLowerCase();
   if (e.repeat && !["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"].includes(k)) return;   /* 连发过滤：按住 E/F/M/P/G 只触发一次（OS 重复率 ~30/s 会秒杀战斗判定价值） */
   if (["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"].includes(k)){ keys.add(k); e.preventDefault(); }
+  if (k==="t"){ e.preventDefault(); tuningToggle(); return; }   /* T=手感调参台：人玩着调，导出值回灌 agent */
   if (k==="e"){ e.preventDefault(); pressE(); }
   if (k==="f"){ e.preventDefault(); fishAction(); }   /* F：捕鱼/打捞专用键（E 让给岛屿交互，避免「按 E 没反应」的困惑） */
   /* M=海图（全场景）；P=俯瞰全岛（岛屿内） */
