@@ -119,23 +119,29 @@ export function createCharacterController(scene, camera, dom) {
   const tmpRight = new THREE.Vector3();   /* 每帧热路径复用：原 update 内 new Vector3 ×2 每帧产生垃圾 */
   const tmpMv = new THREE.Vector3();
   let bobT = 0;
+  let locked = false;                    // P5：对话打开时锁输入（相机仍跟随）
 
   function update(dt) {
-    /* 手柄输入合并 */
-    let ix = (keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0);
-    let iz = (keys.has('s') ? 1 : 0) - (keys.has('w') ? 1 : 0);
+    /* 输入合并（P5：对话打开时 locked——移动锁死，相机/视角仍可拖） */
+    let ix = 0, iz = 0;
     let run = keys.has('shift');
-    let gpyaw = 0, gppitch = 0, gpmove = false;
+    let gpyaw = 0, gppitch = 0;
     const pads = typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
     let gp = null;   /* 原spread+find 每帧分配一个数组，改普通遍历零分配 */
     if (pads) for (const p of pads) { if (p && p.connected) { gp = p; break; } }
     if (gp) {
-      const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
-      if (Math.hypot(ax, ay) > 0.18) { ix += ax; iz += ay; gpmove = true; }
       const rx = gp.axes[2] || 0, ry = gp.axes[3] || 0;
       if (Math.abs(rx) > 0.15) gpyaw = rx;
       if (Math.abs(ry) > 0.15) gppitch = ry;
-      if (gp.buttons[7] && gp.buttons[7].value > 0.3) run = true;   // RT
+      if (!locked) {
+        const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
+        if (Math.hypot(ax, ay) > 0.18) { ix += ax; iz += ay; }
+        if (gp.buttons[7] && gp.buttons[7].value > 0.3) run = true;   // RT
+      }
+    }
+    if (!locked) {
+      ix += (keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0);
+      iz += (keys.has('s') ? 1 : 0) - (keys.has('w') ? 1 : 0);
     }
     if (gpyaw) state.camYaw -= gpyaw * 2.2 * dt;
     if (gppitch) state.camPitch = Math.min(1.15, Math.max(0.12, state.camPitch + gppitch * 1.4 * dt));
@@ -213,5 +219,6 @@ export function createCharacterController(scene, camera, dom) {
     state,
     root,
     setPos(x, z) { state.x = x; state.z = z; state.y = islandHeight(x, z); },
+    setLocked(v) { locked = !!v; },
   };
 }

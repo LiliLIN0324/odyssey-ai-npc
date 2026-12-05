@@ -15,7 +15,7 @@
 | P2 | 资产生产（参考图/Tripo/清理） | ⬜ 未开始 | `app/public/assets/` + `assets.manifest.json` |
 | P3 | 场景组装与盲评 | ⬜ 未开始 | `app/src/scene-setup.js` + `tools/shots/` |
 | P4 | 角色与控制 | ✅ 已完成（2026-11-10，无骨骼占位方案先行） | `app/src/character.js` |
-| P5 | 交互与叙事 | ⬜ 未开始 | `app/src/dialogue.js`、`interact.js` |
+| P5 | 交互与叙事 | ✅ 已完成（2026-12-06） | `app/src/npc.js`、`interact.js`、`dialogue.js` + `main.js` 接线 |
 | P6 | Xing 意图接入 | ⬜ 未开始 | `app/src/intent.js`、`server/intent-proxy.py` |
 | P7 | 打磨与发布 | ⬜ 未开始 | 后处理、音频、`app/dist/` |
 
@@ -26,6 +26,8 @@
 > **P4 补账（2026-11-10）**：无骨骼占位角色先行落地（§9.2 无骨骼退路的可玩版）——低多边形船长（短衣/披风/长枪，色板新增 heroTunic/heroSkin/heroHair 三项，零散硬编码遵守 §2.1）+ 第三人称跟随相机（拖拽旋转/滚轮缩放）+ WASD/方向键移动（相机相对）、Shift 奔跑、手柄（左摇杆移动/右摇杆相机/RT 奔跑）、地形贴地（islandHeight）、岛半径 92% 封顶防下海。验收：逻辑步进 90 帧=8.25m（精确=速度×时间）、越界传送无条件钳回 55.2、手柄 1s 奔跑 8.83m+相机转向、build 通过；截图 `r3-3d-p4.png`（人物踏草、第三人称构图正常）。绑定骨骼/Mixamo 重定向仍为 P4.5 后置（依赖 P2 资产）。
 
 **交接三步**：① 读 §0 找阶段 → ② 读 §2 全局规约 + 该阶段详情 → ③ 完成后跑该阶段「验收命令」，全绿才允许勾选并更新本表。
+
+> **P5 补账（2026-12-06，agent 自主批次）**：交互与叙事全量落地——`npc.js`（喀耳刻程序化女巫：深紫袍/法杖金晶/双臂搅药动画，玩家 ≤6m 缓慢转向）、`interact.js`（交互注册表：喀耳刻 r=3.2m 交谈 / 玛草丛×3 r=2m 采集（InstancedMesh，采后下沉渐隐）/ 石碑 r=2.5m 阅读（程序化石座兜底）+ 最近点检测 + DOM 提示条 + E 边沿触发）、`dialogue.js`（§10 节点图全量：circe_root 四选一 → 买药(付钱扣 2 德拉克马)/问路/听预言/讨活儿，herbs≥3 追加交付链 → circe_truth → 石碑 tablet_read；require 置灰 / set 落账 / Esc 关闭 / 打字机）；`palette.js` 加 circeRobe/circeHair/circeStaff/herbGreen；立绘 `public/ui/circe.jpg`（concept-art 02-喀耳刻.jpg 复制）；`character.js` 加 setLocked（对话时锁移动）；`main.js` 装配 + E 键入口 + 状态（drachma 5/herbs/旗标）。**验收**：`npm run build` ✓；实机 E2E 全绿——靠近提示条 → E 开对话四选项 → 买药→付钱（drachma 5→3、salve 1）→ Esc → 采集（herbs 1、丛下沉）→ 石碑（tablet_read 文本完整）；tris 45.4k ≤ 150k、calls 33 ≤ 150；控制台 0 error；截图 `tools/shots/p5-dialogue.png`、`p5-npc.png`（视觉模型复核：女巫清晰、构图正常、无渲染错误）。**P2 资产未就绪期间全部程序化兜底，接口已留（props.json 可覆盖坐标）**。
 
 > **P5 缺口补账（2026-11-12，源自主游戏三轮深审 D1–D29 记账）**：垂直切片交互/叙事落地仍为零——无交互注册表、无 E 键边沿检测（P5 阻塞前置）、无叙事状态量与旗标、无 `circe_root` 四选一面板、无采草交付链、无石碑阅读；另记参数偏离 §9.2、缺坡度拒绝/加速度阻尼、光照阴影细节、props 超预算仅告警、intent 模块/代理/离线兜底/校验桩缺失等 P1/P2 项。本轮未碰 `3d/app`（P2 参考表/Tripo 资产卡用户侧），明细见主仓 `.temp/audit-round3.md` 3D 线段落。
 

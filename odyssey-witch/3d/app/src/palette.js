@@ -17,6 +17,10 @@ export const PALETTE = {
   heroTunic:  0xe8dcc0,  // P4 角色：亚麻短衣
   heroSkin:   0xd9a97e,  // P4 角色：皮肤
   heroHair:   0x2a2320,  // P4 角色：头发/长枪杆
+  circeRobe:  0x4c3a63,  // P5 喀耳刻：深紫袍
+  circeHair:  0x1c1418,  // P5 喀耳刻：长发
+  circeStaff: 0x6b4a2e,  // P5 喀耳刻：法杖木
+  herbGreen:  0x6fae5a,  // P5 玛草丛
 };
 
 // 光源统一左上(odyssey-visual.md「统一左上光源」)——P1 的天空 shader、P7 的光照事件都复用此方向。
