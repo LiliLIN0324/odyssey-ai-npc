@@ -119,6 +119,15 @@ const SCENE_AUDIO = {
   hades: ['drone'],
   suns: ['wind', 'fire'],
   ithaca: ['waves'],
+  aeolia: ['wind', 'lyre'],
+  sirens: ['waves', 'drone'],
+  ogygia: ['waves', 'fire', 'lyre'],
+  sheria: ['waves', 'lyre', 'fire'],
+  troy: ['fire', 'drone'],
+  subismaros: ['fire'],
+  sublotus: ['waves', 'lyre'],
+  subcyclops: ['drone'],
+  subtelepylos: ['waves', 'drone'],
 };
 
 export function setSceneAudio(name) {

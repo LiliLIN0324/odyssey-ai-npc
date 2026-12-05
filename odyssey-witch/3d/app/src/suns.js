@@ -328,7 +328,7 @@ export function buildSunsKit(scene) {
     points: [
       { id: 'cattle', r: 3.2, label: 'E · 与圣牛交谈', type: 'talk', node: 'sun_cattle', pos: { x: 12, z: -8 } },
       { id: 'altar', r: 2.8, label: 'E · 黄昏祭坛', type: 'talk', node: 'sun_altar', pos: { x: -10, z: -14 } },
-      { id: 'boat', r: 3.0, label: 'E · 乘风去伊萨卡', type: 'travel', to: 'ithaca', pos: { x: 0, z: 46 } },
+      { id: 'boat', r: 3.0, label: 'E · 乘风去奥吉吉亚', type: 'travel', to: 'ogygia', pos: { x: 0, z: 46 } },
     ],
   };
 }

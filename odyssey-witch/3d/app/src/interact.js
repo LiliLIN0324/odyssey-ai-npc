@@ -100,6 +100,10 @@ export function createInteractions(scene, state, hooks, pointsSpec) {
         pos: { x: 0, z: 54 }, mesh: null },
       { id: 'eastdock', r: 3.0, label: 'E · 雇船去太阳岛', type: 'travel', to: 'suns',
         pos: { x: 0, z: -54 }, mesh: null },
+      { id: 'westerndock', r: 3.0, label: 'E · 雇船去风神岛', type: 'travel', to: 'aeolia',
+        pos: { x: -54, z: 0 }, mesh: null },
+      { id: 'northdock', r: 3.0, label: 'E · 雇船去塞壬海峡', type: 'travel', to: 'sirens',
+        pos: { x: 0, z: -54 - 20 }, mesh: null },
     ];
     HERB_SPOTS.forEach((spot, i) => points.push({
       id: 'herb' + i, r: 2.0, label: 'E · 采集玛草', type: 'gather',

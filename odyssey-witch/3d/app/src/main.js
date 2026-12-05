@@ -59,6 +59,16 @@ const state = {
   recognized: false,  // 终章:佩涅洛佩认名
   name: null,         // 终章:写下的名字
   finished: false,    // 终章:结局已展示
+  windsReleased: 0,   // 风神岛:四风释放计数
+  windbag: 0,         // 风袋阵风数
+  aeoliaDone: false,  // 风神岛完成
+  metCalypso: false,  // 第五章:见过卡吕普索
+  metNausicaa: false, // 第六章:见过瑙西亚娅
+  leftOgygia: false,  // 第五章:离岛
+  troyPlan: null, troyStage: 0, troyGuardsDown: 0, troyBurned: false, troyMercy: false, troyDone: false,
+  lotusTasted: false, lotusRefused: false, lotusDragged: false,
+  cyclopsHeard: false, cyclopsName: null,
+  telepylosMet: false, ropeTaken: false,
 };
 
 // --- toast 单例(P5/P6 共用) ---
@@ -134,16 +144,22 @@ function enterScene(name) {
 /* 航渡：过场卡 → 场景切换；门控链对齐 2D 版 GATES（冥界=交付玛草 → 太阳岛=预言 → 伊萨卡=太阳岛完成） */
 function travel(to) {
   if (to === 'hades' && !state.delivered) {
-    toast('冥界的船不载空手的人——先把女巫的活儿干完。');
-    return;
+    toast('冥界的船不载空手的人——先把女巫的活儿干完。'); return;
   }
   if (to === 'suns' && !state.prophecy) {
-    toast('先去冥界问那位看不见的老人——没有预言，船不去太阳岛。');
-    return;
+    toast('先去冥界问那位看不见的老人——没有预言，船不去太阳岛。'); return;
+  }
+  if (to === 'sirens' && !state.prophecy) {
+    toast('声之海在冥界的下游——先去问那位老人。'); return;
+  }
+  if (to === 'ogygia' && !state.sunDone) {
+    toast('卡吕普索的岛在太阳岛的后面——先去落下你的誓言。'); return;
+  }
+  if (to === 'sheria' && !state.leftOgygia) {
+    toast('费埃克斯人的岛在奥吉吉亚之后——先造筏出湾。'); return;
   }
   if (to === 'ithaca' && !state.sunDone) {
-    toast('伊萨卡的门还没开——先去太阳岛落下你的誓言。');
-    return;
+    toast('伊萨卡的门还没开——先去太阳岛落下你的誓言。'); return;
   }
   const info = SCENE_INFO[to];
   showTransition(info.title, info.sub);
