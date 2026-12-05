@@ -12,8 +12,10 @@ import { createPostFX } from './postfx.js';
 import { initAudio, setSceneAudio, updateAudio, toggleMute, isMuted } from './audio.js';
 import { SCENE_BUILDERS, SCENE_NPC_BUILDERS, SCENE_INFO, setActiveTerrain } from './scenes.js';
 import * as SYS from './systems.js';
+import { createNavigation } from './navigation.js';
+import { showChapterCard, showQuestCard } from './ui.js';
 
-const { showHUD, showToast, showHint, renderWorldMap } = initUI();
+const { showHUD, showToast, showHint, updateGameHud, renderWorldMap } = initUI();
 
 // --- 渲染器 ---
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -109,6 +111,7 @@ const dialogue = createDialogue(state, {
 
 // --- 场景管理器(扩内容:多岛屿 kit + 每场景 NPC/交互点装配销毁) ---
 let currentScene = null;
+let inNavigation = true;   // true=航行中, false=在岛上
 
 function teardownScene() {
   if (!currentScene) return;
@@ -117,6 +120,19 @@ function teardownScene() {
   currentScene.interactions.dispose();
   currentScene = null;
 }
+
+/* 章节卡数据（故事推进） */
+const CHAPTERS = {
+  aeaea:   { kicker: '第 一 章', title: '埃阿亚岛', sub: '海风里有药草的苦味，和一根很淡的猪哼声。', quote: '——《奥德赛 · 序幕》' },
+  troy:    { kicker: '第 零 章', title: '木 马 之 夜', sub: '十年围城，今夜见了分晓。', quote: '你在马腹的黑暗里数着更声。' },
+  hades:   { kicker: '第 二 章', title: '冥 界', sub: '卡戎收下硬币，你踏过冥河。', quote: '先献祭，亡者才肯听活人说话。' },
+  aeolia:  { kicker: '插 章', title: '风 神 岛', sub: '浮岛悬在云海上，风牢锁着四风。', quote: '风是活的，得当面借。' },
+  sirens:  { kicker: '第 三 章', title: '声 之 海', sub: '听，还是塞住耳朵？', quote: '靠近些，漂泊的人。' },
+  suns:    { kicker: '第 四 章', title: '太 阳 岛', sub: '黄昏金色的草原，赫利俄斯的牛群在吃草。', quote: '你叫什么名字？' },
+  ogygia:  { kicker: '第 五 章', title: '奥 吉 吉 亚', sub: '完美的一天，日历冻结。', quote: '家到底是什么，值得你放弃永生？' },
+  sheria:  { kicker: '第 六 章', title: '斯 克 里 岛', sub: '宴厅的火、盲歌手的琴、送行的船。', quote: '你不是异乡人，你是客。' },
+  ithaca:  { kicker: '终 章', title: '伊 萨 卡', sub: '黎明青灰，宴厅的火还亮着。', quote: '你是谁？' },
+};
 
 /* 过场卡(渡冥河/归航):DOM 覆盖层淡入淡出 */
 const transCard = document.createElement('div');
@@ -141,8 +157,10 @@ function hideTransition() { transCard.style.opacity = '0'; }
 
 function enterScene(name) {
   teardownScene();
+  inNavigation = false;
+  navigation.setArrived();
   const kit = SCENE_BUILDERS[name](scene);
-  const npc = SCENE_NPC_BUILDERS[name] ? SCENE_NPC_BUILDERS[name](scene) : null;   // 太阳岛/伊萨卡 NPC 在 kit 内
+  const npc = SCENE_NPC_BUILDERS[name] ? SCENE_NPC_BUILDERS[name](scene) : null;
   const interactions = createInteractions(scene, state, {
     isDialogueOpen: () => dialogue.isOpen(),
     openDialogue: (id) => dialogue.open(id),
@@ -152,34 +170,32 @@ function enterScene(name) {
   }, kit.points);
   setActiveTerrain({ height: kit.height, radius: kit.radius });
   character.setPos(kit.spawn.x, kit.spawn.z);
-  props.group.visible = (name === 'aeaea');   // 埃阿亚道具只在埃阿亚岛可见
-  setSceneAudio(name);                       // P7:场景环境音切换
+  props.group.visible = (name === 'aeaea');
+  setSceneAudio(name);
   currentScene = { name, kit, npc, interactions };
+  // 章节卡
+  const ch = CHAPTERS[name];
+  if (ch) showChapterCard(ch.kicker, ch.title, ch.sub, ch.quote);
 }
 
-/* 航渡：过场卡 → 场景切换；门控链对齐 2D 版 GATES（冥界=交付玛草 → 太阳岛=预言 → 伊萨卡=太阳岛完成） */
+/* 航渡：章节卡 → 进入场景；门控链对齐 2D 版 GATES */
 function travel(to) {
-  if (to === 'hades' && !state.delivered) {
-    toast('冥界的船不载空手的人——先把女巫的活儿干完。'); return;
-  }
-  if (to === 'suns' && !state.prophecy) {
-    toast('先去冥界问那位看不见的老人——没有预言，船不去太阳岛。'); return;
-  }
-  if (to === 'sirens' && !state.prophecy) {
-    toast('声之海在冥界的下游——先去问那位老人。'); return;
-  }
-  if (to === 'ogygia' && !state.sunDone) {
-    toast('卡吕普索的岛在太阳岛的后面——先去落下你的誓言。'); return;
-  }
-  if (to === 'sheria' && !state.leftOgygia) {
-    toast('费埃克斯人的岛在奥吉吉亚之后——先造筏出湾。'); return;
-  }
-  if (to === 'ithaca' && !state.sunDone) {
-    toast('伊萨卡的门还没开——先去太阳岛落下你的誓言。'); return;
-  }
-  const info = SCENE_INFO[to];
-  showTransition(info.title, info.sub);
-  setTimeout(() => { enterScene(to); hideTransition(); }, 2400);
+  if (to === 'hades' && !state.delivered) { toast('冥界的船不载空手的人——先把女巫的活儿干完。'); return; }
+  if (to === 'suns' && !state.prophecy) { toast('先去冥界问那位看不见的老人——没有预言，船不去太阳岛。'); return; }
+  if (to === 'sirens' && !state.prophecy) { toast('声之海在冥界的下游——先去问那位老人。'); return; }
+  if (to === 'ogygia' && !state.sunDone) { toast('卡吕普索的岛在太阳岛的后面——先去落下你的誓言。'); return; }
+  if (to === 'sheria' && !state.leftOgygia) { toast('费埃克斯人的岛在奥吉吉亚之后——先造筏出湾。'); return; }
+  if (to === 'ithaca' && !state.sunDone) { toast('伊萨卡的门还没开——先去太阳岛落下你的誓言。'); return; }
+  enterScene(to);
+}
+
+/* 返回海上航行 */
+function returnToSea() {
+  if (inNavigation) return;
+  teardownScene();
+  inNavigation = true;
+  navigation.setSailing();
+  showToast('你扬帆回到海上——WASD 驾船，靠近岛屿按空格靠岸。');
 }
 
 /* 终章结局卡（伊萨卡认名后触发） */
@@ -212,6 +228,12 @@ function showEnding() {
 }
 
 enterScene('aeaea');
+
+// --- 海上航行系统 ---
+const navigation = createNavigation(scene, camera, {
+  onArrive: (island) => { enterScene(island.scene); },
+  onSeaEncounter: () => { const id = SYS.rollSeaEncounter(state, { toast }); if (id) showToast(`海遇：${id}`); },
+});
 
 // --- 意图客户端(P6:URL/localStorage 配置,默认 mock) ---
 const intent = createIntentClient({
@@ -252,6 +274,8 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'q' || e.key === 'Q') { togglePanel('quest'); }
   if (e.key === 'n' || e.key === 'N') { togglePanel('worldmap'); }
   if (e.key === 'F5') { e.preventDefault(); saveGame(state); toast('航程已存档。'); }
+  // 返回海上
+  if (e.key === 'Tab' || e.key === 't' || e.key === 'T') { e.preventDefault(); returnToSea(); }
 });
 
 // --- 面板开关(背包/任务/海图) ---
@@ -330,15 +354,17 @@ let acc = 0;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1);
   elapsed += dt;
-  character.setLocked(dialogue.isOpen());   // P5:对话时锁移动
-  if (currentScene) {
-    currentScene.kit.update(dt, elapsed, character.state);   // 世界更新(阴影盒随人/水波/火)
-    if (currentScene.npc) currentScene.npc.update(dt, character.state);   // NPC 面向玩家
-    currentScene.interactions.update(dt, character.state);   // 最近交互点 + 提示条;P6:高亮脉冲
+  if (inNavigation) {
+    navigation.update(dt, elapsed);   // 海上航行
+  } else if (currentScene) {
+    character.setLocked(dialogue.isOpen());
+    currentScene.kit.update(dt, elapsed, character.state);
+    if (currentScene.npc) currentScene.npc.update(dt, character.state);
+    currentScene.interactions.update(dt, character.state);
   }
-  updateAudio(dt, elapsed);   // P7:环境音调度
-  character.update(dt);
-  postfx.render(elapsed);   // P7:后处理(vignette+胶片颗粒)
+  updateAudio(dt, elapsed);
+  if (!inNavigation) character.update(dt);
+  postfx.render(elapsed);
 
   // ===== 系统 tick =====
   SYS.tickClock(state, dt);          // 昼夜时钟

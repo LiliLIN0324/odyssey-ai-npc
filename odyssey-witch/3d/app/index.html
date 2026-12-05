@@ -233,6 +233,36 @@
       position: absolute; transform: translate(-50%,-50%);
       font-size: 16px; transition: left .5s, top .5s;
     }
+
+    /* ===== 章节卡（故事推进） ===== */
+    #chapterCard {
+      position: fixed; inset: 0; z-index: 30; display: none;
+      align-items: center; justify-content: center;
+      background: linear-gradient(180deg, rgba(5,8,14,.88), rgba(5,8,14,.92));
+      animation: ccFade 1.2s ease;
+    }
+    @keyframes ccFade { from { opacity: 0; } to { opacity: 1; } }
+    .cc-inner {
+      text-align: center; max-width: 560px; padding: 40px;
+      font-family: "Segoe UI", "Microsoft YaHei", serif;
+    }
+    .cc-kicker { font-size: 12px; letter-spacing: 8px; color: #e8a84a; margin-bottom: 16px; }
+    .cc-title { font-size: 36px; letter-spacing: 10px; color: #f2e8d5; font-weight: 600; margin-bottom: 20px; }
+    .cc-sub { font-size: 15px; line-height: 2; color: #c8d4e0; letter-spacing: 2px; margin-bottom: 24px; }
+    .cc-quote { font-size: 13px; color: rgba(200,212,224,.5); font-style: italic; line-height: 1.8; }
+    .cc-skip { margin-top: 30px; font-size: 11px; color: rgba(200,212,224,.3); letter-spacing: 2px; }
+
+    /* ===== 任务卡（对话内） ===== */
+    .quest-card {
+      margin-top: 12px; padding: 12px 14px; border-radius: 10px;
+      background: linear-gradient(135deg, rgba(232,168,74,.15), rgba(28,50,76,.4));
+      border: 1px solid rgba(232,168,74,.35);
+      font-family: "Segoe UI", system-ui, sans-serif;
+    }
+    .quest-card .qc-name { font-size: 14px; font-weight: 600; color: #e8a84a; letter-spacing: 1px; }
+    .quest-card .qc-desc { font-size: 12px; color: #9fb2c8; margin-top: 4px; }
+    .quest-card .qc-prog { font-size: 12px; color: #dfe9f4; margin-top: 6px; }
+    .quest-card .qc-reward { font-size: 11px; color: #8fd0a8; margin-top: 4px; }
   </style>
 </head>
 <body>
@@ -241,7 +271,7 @@
     <h1>埃阿亚岛 · 女巫的领地</h1>
     <p class="quote">海风里有药草的苦味,和一根很淡的猪哼声。——《奥德赛 · 序幕》</p>
     <button id="start-btn">开 始 探 索</button>
-    <div class="hint">拖拽旋转 · 滚轮缩放</div>
+    <div class="hint">WASD 驾船航行 · 靠近岛屿按空格靠岸 · Tab 出海 · E 交互 · B 背包 · Q 任务 · N 海图</div>
   </div>
   <div id="hud"></div>
 
@@ -252,6 +282,7 @@
     <span class="gh-scene" id="ghScene">埃阿亚岛 · 女巫的领地</span>
     <span class="gh-spacer"></span>
     <button class="gh-btn" id="ghSettings" title="设置">⚙</button>
+    <button class="gh-btn" id="ghSea" style="display:none" title="回到海上航行（Tab）">⛵ 出海</button>
   </div>
 
   <!-- 设置面板 -->
@@ -314,6 +345,17 @@
     <div class="wm-inner" id="wmInner">
       <div class="wm-title">奥 德 赛 · 地 中 海</div>
       <button class="wm-close" onclick="document.getElementById('worldmapPanel').style.display='none'">✕ 关闭(N)</button>
+    </div>
+  </div>
+
+  <!-- 章节卡（故事推进） -->
+  <div id="chapterCard">
+    <div class="cc-inner">
+      <div class="cc-kicker" id="ccKicker"></div>
+      <div class="cc-title" id="ccTitle"></div>
+      <div class="cc-sub" id="ccSub"></div>
+      <div class="cc-quote" id="ccQuote"></div>
+      <div class="cc-skip">点击任意处继续</div>
     </div>
   </div>
 

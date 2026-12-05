@@ -52,10 +52,14 @@ export function initUI() {
     if (ghScene) {
       const name = A.sceneName;
       if (name) {
-        const info = { aeaea: '埃阿亚岛 · 女巫的领地', hades: '冥界 · 俄刻阿诺斯之岸', suns: '太阳岛 · 禁忌的牛', ithaca: '伊萨卡 · 归乡', aeolia: '风神岛 · 风的账', sirens: '声之海 · 塞壬与斯库拉', ogygia: '奥吉吉亚 · 永生的锁', sheria: '斯克里岛 · 费埃克斯' };
+        const info = { aeaea: '埃阿亚岛 · 女巫的领地', hades: '冥界 · 俄刻阿诺斯之岸', suns: '太阳岛 · 禁忌的牛', ithaca: '伊萨卡 · 归乡', aeolia: '风神岛 · 风的账', sirens: '声之海 · 塞壬与斯库拉', ogygia: '奥吉吉亚 · 永生的锁', sheria: '斯克里岛 · 费埃克斯', troy: '特洛伊 · 木马之夜' };
         ghScene.textContent = info[name] || name;
+      } else {
+        ghScene.textContent = '海上航行 · 地中海';
       }
     }
+    // 出海按钮：在岛上时显示，航行时隐藏
+    if (ghSea) ghSea.style.display = A.sceneName ? 'flex' : 'none';
   }
 
   // --- 设置面板 ---
@@ -165,6 +169,12 @@ export function initUI() {
   tBtnMap.addEventListener('click', (e) => { e.stopPropagation(); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'm' })); });
   tBtnBag.addEventListener('click', (e) => { e.stopPropagation(); showToast('背包系统将在后续阶段开放'); });
 
+  // 出海按钮（在岛上时显示，点击回到海上航行）
+  const ghSea = document.getElementById('ghSea');
+  if (ghSea) ghSea.addEventListener('click', () => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+  });
+
   // --- 定时刷新游戏 HUD ---
   setInterval(updateGameHud, 500);
 
@@ -179,7 +189,43 @@ export function initUI() {
     }
   }
 
-  return { showHUD: showHUD2, showToast, showHint, updateGameHud, renderWorldMap };
+  return { showHUD: showHUD2, showToast, showHint, updateGameHud, renderWorldMap, showChapterCard, showQuestCard };
+}
+
+/* 章节卡（故事推进） */
+export function showChapterCard(kicker, title, sub, quote) {
+  const card = document.getElementById('chapterCard');
+  if (!card) return;
+  document.getElementById('ccKicker').textContent = kicker || '';
+  document.getElementById('ccTitle').textContent = title || '';
+  document.getElementById('ccSub').textContent = sub || '';
+  document.getElementById('ccQuote').textContent = quote || '';
+  card.style.display = 'flex';
+  const close = () => { card.style.display = 'none'; card.removeEventListener('click', close); };
+  card.addEventListener('click', close);
+  // 8 秒自动关闭
+  setTimeout(close, 8000);
+}
+
+/* 任务卡（对话内可视化） */
+export function showQuestCard(name, desc, have, need, reward) {
+  // 在当前对话框内追加任务卡
+  const dlg = document.getElementById('dlgOverlay');
+  if (!dlg) return;
+  let card = dlg.querySelector('.quest-card');
+  if (card) card.remove();
+  card = document.createElement('div');
+  card.className = 'quest-card';
+  card.innerHTML = `
+    <div class="qc-name">📜 ${name}</div>
+    <div class="qc-desc">${desc}</div>
+    <div class="qc-prog">进度：${have}/${need}</div>
+    ${reward ? `<div class="qc-reward">奖励：${reward}</div>` : ''}
+  `;
+  // 插在选项区之前
+  const choices = dlg.querySelector('#dlgChoices');
+  if (choices) choices.parentNode.insertBefore(card, choices);
+  else dlg.querySelector('.dlgmain')?.appendChild(card);
 }
 
 /* 世界海图渲染：在 worldmapPanel 内画岛屿标记 + 船位 */
