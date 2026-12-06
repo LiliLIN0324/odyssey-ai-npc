@@ -170,7 +170,7 @@ function enterScene(name) {
   }, kit.points);
   setActiveTerrain({ height: kit.height, radius: kit.radius });
   character.setPos(kit.spawn.x, kit.spawn.z);
-  props.group.visible = (name === 'aeaea');
+  props.show(name);
   setSceneAudio(name);
   currentScene = { name, kit, npc, interactions };
   // 章节卡
@@ -227,13 +227,12 @@ function showEnding() {
   endingCard.style.display = 'flex';
 }
 
-enterScene('aeaea');
-
 // --- 海上航行系统 ---
 const navigation = createNavigation(scene, camera, {
   onArrive: (island) => { enterScene(island.scene); },
   onSeaEncounter: () => { const id = SYS.rollSeaEncounter(state, { toast }); if (id) showToast(`海遇：${id}`); },
 });
+enterScene('aeaea');   // 初始场景（须在 navigation 创建后调用——enterScene 内调 navigation.setArrived）
 
 // --- 意图客户端(P6:URL/localStorage 配置,默认 mock) ---
 const intent = createIntentClient({

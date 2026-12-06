@@ -13,6 +13,19 @@ if (!existsSync(dir)) {
   process.exit(0);
 }
 
-const files = readdirSync(dir).filter((f) => /\.(glb|gltf)$/i.test(f)).sort();
+// 递归扫描 models/ 子目录（P3：Polyfork CC0 模型在 public/assets/models/ 下）
+function collectGlb(d) {
+  const out = [];
+  for (const entry of readdirSync(d, { withFileTypes: true })) {
+    const full = join(d, entry.name);
+    if (entry.isDirectory()) out.push(...collectGlb(full));
+    else if (/\.(glb|gltf)$/i.test(entry.name)) out.push(entry.name);
+  }
+  return out;
+}
+const modelsDir = join(dir, 'models');
+const files = existsSync(modelsDir)
+  ? collectGlb(modelsDir).sort()
+  : readdirSync(dir).filter((f) => /\.(glb|gltf)$/i.test(f)).sort();
 writeFileSync(join(dir, 'present.json'), JSON.stringify({ files }, null, 2) + '\n');
-console.log(`[assets] 已产出 ${files.length} 个模型：${files.join(', ') || '（空）'}`);
+console.log(`[assets] 已产出 ${files.length} 个模型：${files.slice(0, 5).join(', ')}${files.length > 5 ? ' …' : ''}${files.length ? '' : '（空）'}`);

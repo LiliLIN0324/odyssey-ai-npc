@@ -47,6 +47,8 @@ export function createPostFX(renderer, scene, camera) {
   }));
   quadScene.add(quad);
 
+  let lastSceneStats = { triangles: 0, calls: 0 };
+
   function render(elapsed) {
     renderer.setRenderTarget(target);
     renderer.render(scene, camera);
@@ -56,8 +58,6 @@ export function createPostFX(renderer, scene, camera) {
     renderer.setRenderTarget(null);
     renderer.render(quadScene, quadCam);
   }
-
-  let lastSceneStats = { triangles: 0, calls: 0 };
 
   function resize(w, h) {
     target.setSize(Math.floor(w * scale), Math.floor(h * scale));

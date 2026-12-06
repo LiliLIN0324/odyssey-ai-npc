@@ -1692,3 +1692,23 @@ image or video generation（只有促销期才行）… this generation is paid 
 - **来源**：Polyfork.dev（CC0 商用免署名），`https://polyfork.dev/cdn/{id}.glb` 匿名下载
 - **验收**：116 个 GLB 全部下载成功（0 失败），git commit ✓ push main ✓
 
+---
+
+## §57 · P3 场景组装 + TDZ 双 bug 修复（2026-12-06，用户「继续 odyssey-ai-npc 游戏开发（目标：把游戏做完）」）
+
+- **接手背景**：读根账本 + 3D 账本 §0 + git status（工作区干净）。发现 3D 账本 §0 过时——P2 标 ⬜ 但主账本 §54-56 已用 Polyfork CC0 免费 GLB（116 个模型）替代 Tripo。3D 线实际进度：P0/PD/P1/P4/P5/P6 ✅ + P2 资产就绪（免费模型）+ P7 部分（postfx/audio 已落），**唯一未完成 = P3 场景组装**。按 §二.4 教训先核实现状再推进。
+
+- **P3 场景组装**：
+  1. **present.json**：`gen-asset-index.mjs` 原只扫 `public/assets` 根目录（模型在 `models/` 子目录→0 文件）→ 修复为递归扫描 `models/`，生成 116 文件清单。
+  2. **props.json 重写**：Tripo 旧表引用不存在文件（witch-hut/dock/tree.glb 等）→ 映射真实可用模型（cave-house/olive-tree/fig-tree/cypress/palm/cauldron/altar/herb-bundle）；新增 `scenes` 段按场景分组（aeolia 4/hades 5/suns 7/ithaca 5/ogygia 6/sheria 5/troy 6）。
+  3. **props.js 重写**：支持按场景加载（每场景独立 Group）；`show(name)` 显隐 + 按当前活跃地形 `terrainHeight()` 重定位 y（切场景后地形高度函数已切换——修复首版道具浮空 bug：加载时用 aeaea 地形高度，切到 suns/hades 后没重定位）。
+  4. **main.js**：`props.group.visible = (name === 'aeaea')` → `props.show(name)`。
+
+- **顺手修两处真 bug**（自动化浏览器报 `Cannot access 'sl' before initialization` 的真因）：
+  1. **postfx.js TDZ**：`render` 函数引用 `lastSceneStats`，但 `let lastSceneStats` 在函数后才声明 → TDZ。声明前移到 `render` 前。
+  2. **main.js TDZ**：`enterScene('aeaea')`（line 230）在 `const navigation`（line 233）声明前调用 → `enterScene` 内 `navigation.setArrived()` 触发 TDZ。初始场景调用移到 navigation 创建后（§53 海上航行引入的既有 bug）。
+
+- **验收**：`npm run build` ✓（32 模块/735KB gzip 205KB）；48 道具全加载/0 失败/66287 面；埃阿亚 tris 89.6k/calls 141、太阳岛 37.4k/calls 69——均预算内；视觉模型盲评三场景（aeaea/suns/hades）道具全部 grounded flush on terrain（无浮空/无缩放异常）；截图 `3d/tools/shots/p3-{aeaea,suns,hades}-*.png`。3D 账本 §0 已更新（P2✅/P3✅）。
+
+- **3D 线进度**：P0/PD/P1/P2/P3/P4/P5/P6 ✅，P7 部分（postfx/audio 已落，dist 已部署 aeaea-3d.pages.dev）。**P3 场景组装完成 = 3D 垂直切片资产全链路闭环**。剩余：P7 终审（性能/发布）+ 记忆流/名字机制远期项。
+

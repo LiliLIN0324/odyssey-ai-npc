@@ -12,8 +12,8 @@
 | P0 | 应用骨架 | ✅ 已完成 | `3d/app/`（可 `npm run dev`） |
 | PD | Cloudflare Pages 部署（提前执行，不等 P7） | ✅ 已完成 | **https://aeaea-3d.pages.dev** · `app/wrangler.toml` |
 | P1 | 程序化世界（岛/海/天/光） | ✅ 已完成 | `app/src/world.js`、`noise.js`（验收截图已佚，见 §4-P1 勘误；三项遗留打磨已清，见下方补账注） |
-| P2 | 资产生产（参考图/Tripo/清理） | ⬜ 未开始 | `app/public/assets/` + `assets.manifest.json` |
-| P3 | 场景组装与盲评 | ⬜ 未开始 | `app/src/scene-setup.js` + `tools/shots/` |
+| P2 | 资产生产（参考图/Tripo/清理） | ✅ 已完成（Polyfork CC0 免费 GLB 替代 Tripo） | `app/public/assets/models/`（116 个 GLB）+ `assets.manifest.json` |
+| P3 | 场景组装与盲评 | ✅ 已完成（2026-12-06） | `app/src/props.js` + `props.json` + `tools/shots/p3-*.png` |
 | P4 | 角色与控制 | ✅ 已完成（2026-11-10，无骨骼占位方案先行） | `app/src/character.js` |
 | P5 | 交互与叙事 | ✅ 已完成（2026-12-06） | `app/src/npc.js`、`interact.js`、`dialogue.js` + `main.js` 接线 |
 | P6 | Xing 意图接入 | ✅ 已完成（2026-12-06） | `app/src/intent.js`、`server/intent-proxy.py` + `main.js`/`dialogue.js`/`interact.js` 接线 + `vite.config.js` dev 代理 |
@@ -36,6 +36,8 @@
 > **扩内容补账（2026-12-06，用户拍板「3D 版扩内容，做更多岛屿」）**：第二章·冥界落地——场景管理器（`scenes.js` 岛屿注册表 kit：`{group,update,dispose,height,radius,spawn,points}` + main.js `enterScene/travel` + 渡冥河/归航过场卡 + `setActiveTerrain` 地形间接层，character.js 贴地/封顶改走间接层）、`hades.js` 冥界 kit（灰岩台地+刻痕河床/冥河暗水 shader+磷光亡魂粒子+程序化特瑞西阿斯：灰袍兜帽+木杖+磷光点光源）、交互点类型扩展（talk 带 `nodeWhen` 状态换节点 / offer 献祭 / travel 航渡）、dialogue.js 加 seer 预言链五节点（intro→献祭→talk→长路/捷径，`prophecy` 落账 + toastText 通用反馈 + 节点级立绘 `ui/seer.jpg`）、栈桥航点（交付玛草后解锁，对齐 2D 版 GATES 门控）、意图词表扩冥界语义（proxy MINI_SCHEMA + mock 正则 + 前端兜底 talk_to 目标改最近可交谈点）。**E2E 全绿**：任务链（意图采集×3+交付）→ 栈桥 E → 过场 → 冥界 → 献祭 → 预言长路落账 → 船 E → 归航回埃阿亚（herbs=3 保留）；冥界内意图 talk_to（真实代理 offline:false）直开 seer_talk；未交付门控 toast 拦截；冥界 tris 20.3k/calls 17 预算内；截图 `tools/shots/hades-01/02.png`（视觉复核：冥界氛围/暗河磷光/亡魂/先知/玩家全在场）。**P2 资产仍未就绪，冥界全程序化兜底**。
 
 > **P5 缺口补账（2026-11-12，源自主游戏三轮深审 D1–D29 记账）**：垂直切片交互/叙事落地仍为零——无交互注册表、无 E 键边沿检测（P5 阻塞前置）、无叙事状态量与旗标、无 `circe_root` 四选一面板、无采草交付链、无石碑阅读；另记参数偏离 §9.2、缺坡度拒绝/加速度阻尼、光照阴影细节、props 超预算仅告警、intent 模块/代理/离线兜底/校验桩缺失等 P1/P2 项。本轮未碰 `3d/app`（P2 参考表/Tripo 资产卡用户侧），明细见主仓 `.temp/audit-round3.md` 3D 线段落。
+
+> **P2+P3 补账（2026-12-06，P3 场景组装落地）**：P2 资产改用 Polyfork.dev CC0 免费 GLB（116 个模型，`public/assets/models/`，替代 Tripo——Tripo 卡用户侧出图，Polyfork 匿名下载零门槛）。`gen-asset-index.mjs` 修复为递归扫描 `models/` 子目录生成 `present.json`（116 文件清单）。`props.json` 重写：Tripo 旧表（witch-hut/dock/tree 等不存在文件）→ 真实可用模型映射（cave-house/olive-tree/fig-tree/cypress/palm/cauldron/altar/herb-bundle），新增 `scenes` 段按场景分组（aeolia/hades/suns/ithaca/ogygia/sheria/troy 各 4-7 个道具）。`props.js` 重写：支持按场景加载（每场景独立 Group，`show(name)` 显隐+按当前活跃地形 `terrainHeight()` 重定位 y——切场景后地形高度函数已切换，修复首版浮空 bug）。**顺手修两处真 bug**：① postfx.js `lastSceneStats` 在 `render` 函数后才 `let` 声明→TDZ（`Cannot access 'sl' before initialization`，自动化浏览器报错的根因）→声明前移；② main.js `enterScene('aeaea')` 在 `navigation` const 声明前调用→TDZ（§53 海上航行引入）→初始场景调用移到 navigation 创建后。**验收**：build ✓（32 模块/735KB）；48 道具全加载/0 失败/66287 面；埃阿亚 tris 89.6k/calls 141、太阳岛 37.4k/calls 69、冥界岩石落地——均预算内；视觉模型盲评三场景道具全部 grounded flush on terrain（无浮空/无缩放异常）；截图 `tools/shots/p3-{aeaea,suns,hades}-*.png`。**P2 资产来源**：Polyfork.dev CC0 商用免署名（`polyfork.dev/cdn/{id}.glb`）。
 
 ---
 
