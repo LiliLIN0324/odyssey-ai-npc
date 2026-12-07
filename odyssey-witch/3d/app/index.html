@@ -30,6 +30,18 @@
     #loading h1 { font-size: 34px; letter-spacing: 0.18em; font-weight: 600; text-shadow: 0 2px 18px rgba(0,0,0,.45); }
     #loading .sub { font-size: 14px; letter-spacing: 0.32em; opacity: .78; }
     #loading .quote { font-size: 13px; opacity: .55; font-style: italic; max-width: 30em; text-align: center; line-height: 1.9; }
+    /* 加载进度条（P7：LoadingManager 式资产加载进度） */
+    #loadBar {
+      width: min(420px, 70vw); height: 3px; margin-top: 6px;
+      background: rgba(242,232,213,.18); border-radius: 2px; overflow: hidden;
+    }
+    #loadFill {
+      width: 0%; height: 100%; border-radius: 2px;
+      background: linear-gradient(90deg, #2f6590, #e8a84a);
+      transition: width .25s ease;
+    }
+    #loadText { font-size: 11px; opacity: .45; letter-spacing: .18em; margin-top: 8px; }
+
     #start-btn {
       margin-top: 10px; padding: 12px 46px;
       font: inherit; font-size: 16px; letter-spacing: 0.4em; text-indent: 0.4em;
@@ -271,6 +283,8 @@
     <h1>埃阿亚岛 · 女巫的领地</h1>
     <p class="quote">海风里有药草的苦味,和一根很淡的猪哼声。——《奥德赛 · 序幕》</p>
     <button id="start-btn">开 始 探 索</button>
+    <div id="loadBar"><div id="loadFill"></div></div>
+    <div id="loadText">正在备船……</div>
     <div class="hint">WASD 驾船航行 · 靠近岛屿按空格靠岸 · Tab 出海 · E 交互 · B 背包 · Q 任务 · N 海图</div>
   </div>
   <div id="hud"></div>

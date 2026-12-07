@@ -13,7 +13,7 @@ import { initAudio, setSceneAudio, updateAudio, toggleMute, isMuted } from './au
 import { SCENE_BUILDERS, SCENE_NPC_BUILDERS, SCENE_INFO, setActiveTerrain } from './scenes.js';
 import * as SYS from './systems.js';
 import { createNavigation } from './navigation.js';
-import { showChapterCard, showQuestCard } from './ui.js';
+import { showChapterCard, showQuestCard, setLoadProgress } from './ui.js';
 
 const { showHUD, showToast, showHint, updateGameHud, renderWorldMap } = initUI();
 
@@ -40,7 +40,10 @@ const postfx = createPostFX(renderer, scene, camera);
 // --- 世界(P1:岛/海/天/光/草/火)——由 scenes.js buildAeaeaKit 在 enterScene 时装配 ---
 
 // --- Tripo 资产接入(P3 预留：依赖 public/assets/props.json；glb 缺失时静默跳过) ---
-const props = createProps(scene);
+// P7：加载进度条(资产加载进度 → 加载页 DOM 进度条)
+const props = createProps(scene, {
+  onProgress: (pct, label) => setLoadProgress(pct, label),
+});
 
 // --- 叙事状态(P5:德拉克马/玛草/旗标——对话节点 set 落账;第二章:offered/prophecy) ---
 const state = {

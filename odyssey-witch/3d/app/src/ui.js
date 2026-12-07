@@ -192,6 +192,14 @@ export function initUI() {
   return { showHUD: showHUD2, showToast, showHint, updateGameHud, renderWorldMap, showChapterCard, showQuestCard };
 }
 
+/* P7 加载进度条：props.js 资产加载进度 → 加载页进度条 */
+export function setLoadProgress(pct, label) {
+  const fill = document.getElementById('loadFill');
+  const text = document.getElementById('loadText');
+  if (fill) fill.style.width = `${Math.round(pct * 100)}%`;
+  if (text && label) text.textContent = label;
+}
+
 /* 章节卡（故事推进） */
 export function showChapterCard(kicker, title, sub, quote) {
   const card = document.getElementById('chapterCard');
