@@ -117,6 +117,7 @@ test("tickMove 只在发生真实位移时上报移动",()=>{
     scene:"world", boat:{x:100,y:100,face:"right"}, keys:new Set(["d"]),
     titleOn:false, chapterOn:false, mapOpen:false, FISH:{on:false},
   });
+  vm.runInContext(source("src/engine/tuning.js"),c,{filename:"tuning.js"});   /* core.js 依赖全局 tune()（§50 手感调参台） */
   vm.runInContext(source("src/engine/core.js"),c,{filename:"core.js"});
   const events=[];
   c.noteOnboarding=(kind)=>events.push(kind);

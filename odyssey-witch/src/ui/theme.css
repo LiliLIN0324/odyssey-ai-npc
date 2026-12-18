@@ -213,7 +213,11 @@ canvas{border-radius:var(--od-radius-lg); box-shadow:var(--od-shadow), 0 0 0 1px
 #hint b{color:var(--od-gold-bright);}
 #ambient{background:var(--od-glass-strong); border:1px solid var(--od-line); color:var(--od-parchment); border-radius:var(--od-radius);}
 #keys{color:rgba(239,227,202,.62); letter-spacing:.08em; text-shadow:0 1px 4px rgba(0,0,0,.9), 0 0 12px rgba(0,0,0,.7);}
-#zone{font-family:var(--od-serif); color:rgba(239,227,202,.7); letter-spacing:.4em;}
+/* 真机复核修复（§59）：#zone（场景名标签）原为流内元素，被绝对定位的 .hud 压住——
+   桌面改为绝对定位、避开 HUD 高度（835 实测 HUD 单行底 89px，留 90px 起）；触屏走 body.touch #zone 的 bottom 规则。 */
+#zone{position:absolute; top:90px; left:14px; font-family:var(--od-serif); color:rgba(239,227,202,.7); letter-spacing:.4em;}
+/* 竖屏兜底：portrait 下 top:90px 仍可能压住 HUD 按钮（与 body.touch 覆盖规则同源） */
+@media (orientation:portrait){ #zone{top:auto; bottom:5px;} }
 #perfBadge{background:rgba(6,14,22,.7); color:#9fd3df;}
 #crewBanner{background:linear-gradient(90deg, rgba(120,32,26,0), rgba(120,32,26,.94) 16%, rgba(120,32,26,.94) 84%, rgba(120,32,26,0));}
 #crewBanner b{color:#ffc9b8;}

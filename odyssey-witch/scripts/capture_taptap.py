@@ -405,6 +405,30 @@ def asset(kind, name, source, caption=None):
     return item
 
 
+def probe_video(path):
+    """用 ffmpeg -i 解析流信息（单依赖：ffprobe 常与 ffmpeg 分开缺失）。
+
+    ffmpeg -i 的流信息走 stderr，正则抓 codec / 分辨率 / 时长。
+    """
+    probe = subprocess.run(
+        ["ffmpeg", "-i", str(path)],
+        check=False, capture_output=True, text=True,
+    )
+    # ffmpeg -i 只探测不转码时退出码也是 1，信息在 stderr——只认 stderr 里的流信息
+    import re
+    stream = re.search(r"Stream #\d+:\d+.*?Video: (\w+).*?(\d{2,5})x(\d{2,5})", probe.stderr)
+    duration = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", probe.stderr)
+    if not stream or not duration:
+        raise RuntimeError("ffmpeg 未能解析录屏流信息：" + probe.stderr[-500:])
+    h, m, s = duration.groups()
+    return {
+        "codec": stream.group(1),
+        "width": int(stream.group(2)),
+        "height": int(stream.group(3)),
+        "duration": int(h) * 3600 + int(m) * 60 + float(s),
+    }
+
+
 def write_manifest():
     static = [
         ("icon", "icon-512.png", "original-concept-art"),
@@ -427,17 +451,12 @@ def write_manifest():
     assets = [asset(kind, name, source) for kind, name, source in static]
     assets.extend(asset("screenshot", name, "real-chrome-gameplay", caption) for name, caption in shots)
     video = asset("video", "gameplay.mp4", "real-chrome-gameplay", "航行、靠岸、岛内移动、风暴抉择、结算与名册的连续实机录屏")
-    probe = subprocess.run(
-        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-         "stream=codec_name,width,height:format=duration", "-of", "json", str(OUT / "gameplay.mp4")],
-        check=True, capture_output=True, text=True,
-    )
-    info = json.loads(probe.stdout)
+    info = probe_video(OUT / "gameplay.mp4")
     video.update({
-        "codec": info["streams"][0]["codec_name"],
-        "width": info["streams"][0]["width"],
-        "height": info["streams"][0]["height"],
-        "duration": float(info["format"]["duration"]),
+        "codec": info["codec"],
+        "width": info["width"],
+        "height": info["height"],
+        "duration": info["duration"],
     })
     assets.append(video)
     manifest = {

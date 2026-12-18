@@ -212,14 +212,21 @@ test("TapTap 实机录屏与商店文案齐全，且不虚构提审或上架状�
   const video = path.join(root, "gameplay.mp4");
   assert.ok(fs.existsSync(video), "开放下载/试玩必需实机录屏");
   assert.ok(fs.statSync(video).size <= 5*1024*1024*1024);
-  const probe = spawnSync("ffprobe", ["-v","error","-select_streams","v:0",
-    "-show_entries","stream=codec_name,width,height:format=duration","-of","json",video], {encoding:"utf8"});
-  assert.equal(probe.status, 0, probe.stderr);
-  const info = JSON.parse(probe.stdout);
-  assert.ok(["h264","hevc"].includes(info.streams[0].codec_name), "视频编码必须为 H.264/HEVC");
-  assert.ok(Math.min(info.streams[0].width, info.streams[0].height) >= 540);
-  assert.ok(Number(info.format.duration) >= 15, "实机录屏不得短于 15 秒");
-  assert.ok(Number(info.format.duration) <= 30*60);
+  // Windows 下 ffmpeg 常是 .cmd 包装器：spawnSync 不带 shell 解析不到（ENOENT），加 shell 走 PATHEXT
+  const probe = spawnSync("ffmpeg", ["-i", video], {encoding:"utf8", shell: process.platform === "win32"});
+  assert.equal(probe.error, undefined, probe.error?.message);
+  const info = {stderr: probe.stderr};
+  const stream = /Stream #\d+:\d+.*?Video: (\w+).*?(\d{2,5})x(\d{2,5})/.exec(info.stderr);
+  const duration = /Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/.exec(info.stderr);
+  assert.ok(stream && duration, "ffmpeg 未能解析录屏流信息：" + info.stderr.slice(-500));
+  const codec = stream[1];
+  const width = Number(stream[2]);
+  const height = Number(stream[3]);
+  const dur = Number(duration[1]) * 3600 + Number(duration[2]) * 60 + Number(duration[3]);
+  assert.ok(["h264","hevc"].includes(codec), "视频编码必须为 H.264/HEVC");
+  assert.ok(Math.min(width, height) >= 540);
+  assert.ok(dur >= 15, "实机录屏不得短于 15 秒");
+  assert.ok(dur <= 30*60);
 
   const listing = fs.readFileSync(path.join(root, "store-listing.md"), "utf8");
   for (const text of ["奥德赛·地中海", "叙事冒险", "简介", "开发者的话", "更新日志", "未提审", "未上架"]){
