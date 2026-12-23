@@ -1751,6 +1751,23 @@ image or video generation（只有促销期才行）… this generation is paid 
 
 - **坑（复证）**：① Windows `spawnSync` 不解析 `.cmd` 包装器——加 `shell: true` 走 PATHEXT；② `#zone` 改绝对定位后需加 portrait 媒体查询兜底（与 `body.touch` 覆盖规则同源）；③ `release/` 被 gitignore——测试读的是本地生成产物，缺失文件需本地创建不入库。
 
-- **待办池（新增）**：① 手机竖屏 HUD/触屏按钮可点性（browser_regression 既有失败，需真机复核或探针脚本校准）；② 真机复核探针 drawEscortFleet/mapMark 两项校准（探针脚本自身问题）；③ 21 张背包物品图标 + 无缝地形贴图（卡生图额度 402，§八.5）；④ B3 主线去纯线性 / 2D-3D 割裂 / 海域状态接航路代价 / D1–D5 商业决策（§58 待拍板项不变）。
+- **待办池（新增）**：① 手机竖屏 HUD/触屏按钮可点性（browser_regression 既有失败，需真机复核或探针脚本校准）→ **✅ 已于 §60 修复**；② 真机复核探针 drawEscortFleet/mapMark 两项校准（探针脚本自身问题）→ **✅ 已于 §60 校准**；③ 21 张背包物品图标 + 无缝地形贴图（卡生图额度 402，§八.5）；④ B3 主线去纯线性 / 2D-3D 割裂 / 海域状态接航路代价 / D1–D5 商业决策（§58 待拍板项不变）。
+
+### 60. 手机竖屏按钮可点性修复 + 真机复核探针校准（2026-12-23，本会话；接手 §59 待办池 ①②）
+
+- **接手背景**：读根账本 + 3D 账本 §0（3D 线 P0–P7 全部 ✅，已收官）+ `git status`（工作区干净）。2D 线主线内容完成、v0.2.0 已发版；待办池 ①②（手机竖屏按钮 + 探针校准）为本会话可闭环项，③④卡额度/待拍板不动。按「把游戏做完」目标推进这两项。
+
+- **① 手机竖屏 HUD/触屏按钮可点性（真 bug，`browser_regression.py` 既有失败）**：
+  - **根因（诊断坐实）**：竖屏旋转态 `#stage` 转 90°，`.hud`（舞台内）变成**右侧竖条**（实测 x≈318–368、y≈124–720）；而 `#touchUI` 在舞台外、停在视口底部全宽（x≈0–390、y≈674–844），其 `#touchRow`/`#touchBtns`（海图/背包/E）原 `right:22px` 落进 `.hud` 竖条里 → `mapBtn` 被 `tBtnBag` 盖住、`questBtn` 被 `tBtnBag` 盖住（`elementFromPoint` 命中触屏按钮而非 HUD 按钮）。这是「旋转后两组按钮坐标撞车」，非单点 bug。
+  - **修复（`src/ui/theme.css` portrait 媒体查询两处）**：① 隐藏冗余 HUD 按钮 `#mapBtn`/`#bagBtn`（触屏已自带 `tBtnMap`/`tBtnBag`，用户反感冗余控件）→ 消除与触屏按钮的重叠；② `#touchRow`/`#touchBtns` 由 `right:22px` 改 `left:150px`（左移到 `joyBase`（x<144）右侧、`.hud` 竖条（x>318）左侧的空档），两不沾。`body:not(.rhDismissed)` 限定仅旋转态生效（坚持竖屏的窄带布局不受影响）。
+  - **验证**：`browser_regression.py` 手机竖屏三项全 PASS（竖屏提示不遮挡 / 启航可点 / **所有 HUD/触屏按钮都点得到**）；诊断脚本逐按钮 `elementFromPoint` 全绿。
+
+- **② 真机复核探针 `h5_realmachine_review.py` 两项校准（探针脚本自身问题，非游戏 bug）**：
+  - **drawEscortFleet（px=36→过）**：旧探针只造 40 个尾迹点，而 `drawEscortFleet` 每艘船回看 14 个点 → 11 艘里 9 艘 clamp 到首点重叠，alpha 像素只剩 36。改：尾迹 40→**170 点**（11 艘各落位）+ 像素采样每 10→**每 4 像素**（阈值 200 才可达）。实测 px>200 通过。
+  - **mapMark（0:0→过）**：旧探针点 `mapBtn`，但若当时 `scene` 为岛内（`SITE_MAPS` 命中）会走详图分支不建标记 → 0:0 误报。改：直接 `scene='world'; buildMapMarks()` 后数 `.mapMark`（≥13 含 locked 灰显）。实测通过。
+
+- **验收**：`scripts/verify_h5.py` → **PASS H5 全链路**（node 9 套 + 真实 Chrome 回归全绿 + 3D 专项 + 世界层 + 离线包）；`h5_realmachine_review.py` → **11/11 全通过**（页面错误 0 条）。变更仅 2 文件（`theme.css` + 探针脚本），`dist/` gitignore 不入库。
+
+- **待办池（更新）**：③ 21 张背包物品图标 + 无缝地形贴图（卡生图额度 402，§八.5，入口已铺好）；④ B3 主线去纯线性 / 2D-3D 割裂 / 海域状态接航路代价 / D1–D5 商业决策（§58 待拍板项不变，需用户拍板）。
 
 

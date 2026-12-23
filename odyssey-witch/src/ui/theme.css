@@ -473,9 +473,17 @@ canvas{border-radius:var(--od-radius-lg); box-shadow:var(--od-shadow), 0 0 0 1px
   .hud{gap:4px; row-gap:4px;}
   .hud .pill{font-size:10px; padding:3px 7px;}
   .hud button{font-size:11px; padding:3px 7px;}
+  /* 旋转后 HUD 的 海图(mapBtn)/背包(bagBtn) 按钮会落到底部，与触屏 海图/背包/E 按钮重叠（实测 mapBtn 被 tBtnBag 盖住点不到）。
+     触屏已自带 tBtnMap/tBtnBag/tBtnE，这两个 HUD 按钮在竖屏旋转态是冗余 → 隐藏，消除重叠。 */
+  body:not(.rhDismissed) #mapBtn, body:not(.rhDismissed) #bagBtn{display:none !important;}
   #hudWind{display:none !important;}   /* 风向在竖屏读不全（实测被裁），改看海图 */
   #hudQuest{display:none !important;}
   #hudCompass{max-width:52vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  /* 触屏按钮左移：旋转后 .hud 变成右侧竖条（x≈318–368），而 #touchUI 在舞台外、停在视口底部全宽，
+     原 right:22px 的 海图/背包/E 会落进 .hud 竖条里被盖住（实测 questBtn 被 tBtnBag 压住点不到）。
+     左移到 joyBase（x<144）右侧、.hud 竖条（x>318）左侧的空档，两不沾。 */
+  body:not(.rhDismissed) #touchRow{right:auto; left:150px; bottom:150px;}
+  body:not(.rhDismissed) #touchBtns{right:auto; left:150px; bottom:30px;}
   /* 未旋转的竖屏兜底布局：stage 是一条窄带，所有浮层都挪到屏幕上的空白区，别压画布 */
   body.rhDismissed #landfallBrief{position:fixed; top:92px; bottom:auto; right:8px; left:auto; width:min(260px,68%);}
   body.rhDismissed #onboardingCard{position:fixed; top:auto; bottom:14px; left:8px; width:min(250px,66%);}

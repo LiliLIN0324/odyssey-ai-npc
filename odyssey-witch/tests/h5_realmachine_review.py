@@ -88,14 +88,17 @@ def main():
           if (typeof drawEscortFleet !== 'function') return 'missing';
           state.fleet = 12;
           boatTrail.length = 0;
-          for (let i = 0; i < 40; i++) boatTrail.push({x: 100+i*3, y: 100+Math.sin(i/4)*6});
+          // drawEscortFleet 每艘船回看 14 个尾迹点，11 艘需要 ≥ 11*14=154 个点才各自落位；
+          // 旧探针只造 40 个点 → 后 9 艘全 clamp 到首点重叠，alpha 像素只剩 30+，误报。
+          for (let i = 0; i < 170; i++) boatTrail.push({x: 100+i*3, y: 100+Math.sin(i/4)*6});
           const cv = document.getElementById('cv');
           const ctx = cv.getContext('2d');
           ctx.clearRect(0,0,cv.width,cv.height);
           drawEscortFleet(performance.now());
           const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
           let n = 0;
-          for (let i = 3; i < d.length; i += 40) if (d[i] > 40) n++;
+          // 每 4 像素采样一次（旧探针每 10 像素，11 艘小船 ~900 像素只能采到 ~90，阈值 200 永假）
+          for (let i = 3; i < d.length; i += 16) if (d[i] > 40) n++;
           return n;
         }""")
         results.append(("护航船队 drawEscortFleet 绘制（alpha 像素 > 200）", isinstance(fleet, int) and fleet > 200, f"px={fleet}"))
@@ -117,13 +120,15 @@ def main():
         results.append(("海遇二选一卡 wreckboat 类抉择卡可弹出", isinstance(ask, str) and ask.startswith("shown"), ask))
 
         # 海图标记（K3 B2 后可选徽章已并入主线：核 .mapMark 总数 + locked 灰显态）
+        # 直接驱动 buildMapMarks（世界图全览态）：旧探针点 mapBtn，但当时 scene 若为岛内
+        # （SITE_MAPS 命中）会走详图分支不建标记 → 0:0 误报。先把 scene 钉到 world 再建标记。
         badge = ev(page, "badge", """() => {
-          document.getElementById('mapBtn').click();
-          return new Promise(res => setTimeout(() => {
-            const marks = document.querySelectorAll('.mapMark');
-            const locked = document.querySelectorAll('.mapMark.locked');
-            res(marks.length + ':' + locked.length);
-          }, 600));
+          scene = 'world';
+          if (typeof buildMapMarks !== 'function') return 'missing';
+          buildMapMarks();
+          const marks = document.querySelectorAll('.mapMark');
+          const locked = document.querySelectorAll('.mapMark.locked');
+          return marks.length + ':' + locked.length;
         }""")
         ok_badge = isinstance(badge, str) and badge.split(":")[0].isdigit() and int(badge.split(":")[0]) >= 13
         results.append(("海图标记 .mapMark 渲染（≥13 岛标记，含 locked 灰显）", ok_badge, badge))
